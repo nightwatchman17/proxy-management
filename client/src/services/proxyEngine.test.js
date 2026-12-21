@@ -194,3 +194,115 @@ test('invalid manual overrides are rejected by shared validation', () => {
   assert.equal(over.ok, false);
   assert.ok(over.reasons.some((r) => r.toLowerCase().includes('limit')));
 });
+
+/** ---------------------------------------------------------
+ * New: Class-level dedupe rules
+ * --------------------------------------------------------- */
+
+test('same class of an absent teacher gets only ONE proxy assignment', () => {
+  // Two slots for the same class/date; only one proxy should be generated
+  const teachers = [
+    mkTeacher('t1', 'Teacher One', ['Math']),
+    mkTeacher('t2', 'Teacher Two', ['Math']),
+    mkTeacher('t3', 'Teacher Three', ['Math']),
+  ];
+  const routines = [
+    mkSlot('s1', 't1', '09:00', '09:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('s2', 't2', '10:00', '10:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('x1', 't1', '12:00', '12:45', 'Math', { className: '8A', section: 'A' }),
+  ];
+  // Both s1 and s2 have the same absent teacher t1, same class 8A — should only generate 1 proxy
+  const { assignments, summary } = run(teachers, routines, ['t1']);
+  const assigned = assignments.filter((a) => a.status === 'ASSIGNED');
+  // At most one proxy for 8A|A on this date
+  const proxyFor8a = assigned.filter((a) => a.className === '8A' && a.section === 'A');
+  assert.equal(proxyFor8a.length, 1, 'Only one proxy per class/date, even with two routine slots');
+  assert.equal(summary.skippedDuplicateClassCount, 1, 'One duplicate class slot was skipped');
+
+  // The kept proxy should use the earliest slot
+  assert.equal(proxyFor8a[0].routineSlotId, 's1', 'The kept proxy should use the earliest slot');
+});
+
+test('same class on same date with different sections still generates separate proxies', () => {
+  // Two slots for same class name but different sections should both get proxies
+  const teachers = [
+    mkTeacher('t1', 'Teacher One', ['Math']),
+    mkTeacher('t2', 'Teacher Two', ['Math']),
+    mkTeacher('t3', 'Teacher Three', ['Math']),
+  ];
+  const routines = [
+    mkSlot('s1', 't1', '09:00', '09:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('s2', 't2', '10:00', '10:45', 'Math', { className: '8A', section: 'B' }),
+    mkSlot('x1', 'absent', '12:00', '12:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('x2', 'absent', '13:00', '13:45', 'Math', { className: '8A', section: 'B' }),
+  ];
+  const { assignments } = run(teachers, routines, ['absent']);
+  const assigned = assignments.filter((a) => a.status === 'ASSIGNED');
+  // Two sections A and B should each get one proxy (4 total slots → 2 kept)
+  const sections = new Set(assigned.map((a) => a.section));
+  assert.equal(sections.size, 2, 'Sections A and B each get a proxy');
+  assert.ok(sections.has('A') && sections.has('B'));
+});
+
+test('existing saved assignment blocks duplicate class proxy on save', () => {
+  // Simulate that an assignment for 8A|A already exists from a previous date
+  const teachers = [
+    mkTeacher('t1', 'Teacher One', ['Math']),
+    mkTeacher('t2', 'Teacher Two', ['Math']),
+    mkTeacher('t3', 'Teacher Three', ['Math']),
+  ];
+  const routines = [
+    mkSlot('s1', 't1', '09:00', '09:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('s2', 't2', '10:00', '10:45', 'Math', { className: '8A', section: 'A' }),
+    mkSlot('x1', 't1', '12:00', '12:45', 'Math', { className: '8A', section: 'A' }),
+  ];
+  // The engine checks classAssignmentKey; having an already-saved assignment for 8A|A
+  // should cause the second slot to be treated as duplicate and skipped.
+  const existing = [
+    {
+      id: 'as_001',
+      date: DATE,
+      routineSlotId: 's1',
+      absentTeacherId: 't1',
+      absentTeacherName: 'Teacher One',
+      className: '8A',
+      section: 'A',
+      subject: 'Math',
+      proxyTeacherId: 't3',
+      proxyTeacherName: 'Teacher Three',
+      status: 'ASSIGNED',
+      note: '',
+      startTime: '09:00',
+      endTime: '09:45',
+      version: 'JIDSC',
+    }
+  ];
+  // The rule should reject the duplicate on save
+  const res = run(teachers, routines, ['t1'], existing);
+  console.log('Res summary:', JSON.stringify(res.summary, null, 2));
+  console.log('Res skipped:', JSON.stringify(res.summary.skipped));
+  const proxyFor8a = res.assignments.filter((a) => a.className === '8A' && a.section === 'A');
+  // Should not generate another proxy for the already-covered class
+  assert.equal(proxyFor8a.length, 0, 'Do not generate duplicate proxy for already-covered class/date');
+});
+
+test('different class/section combos each get their own proxy even with overlapping times', () => {
+  // Even if slots overlap in time, different class/section should each get a proxy
+  const teachers = [
+    mkTeacher('t1', 'Teacher One', ['Math']),
+    mkTeacher('t2', 'Teacher Two', ['Math']),
+    mkTeacher('t3', 'Teacher Three', ['Math']),
+  ];
+  const routines = [
+    mkSlot('s1', 't1', '09:00', '10:00', 'Math', { className: '9A', section: 'A' }),
+    mkSlot('s2', 't2', '09:30', '10:30', 'Math', { className: '9A', section: 'B' }),
+    mkSlot('x1', 'absent', '11:00', '12:00', 'Math', { className: '9A', section: 'A' }),
+    mkSlot('x2', 'absent', '11:30', '12:30', 'Math', { className: '9A', section: 'B' }),
+  ];
+  const { assignments } = run(teachers, routines, ['absent']);
+  const assigned = assignments.filter((a) => a.status === 'ASSIGNED');
+  // Sections A and B each get one proxy — 4 slots, 2 sections → 2 kept
+  const proxySections = new Set(assigned.map((a) => a.section));
+  assert.equal(proxySections.size, 2, 'Different sections each get one proxy');
+  assert.ok(proxySections.has('A') && proxySections.has('B'));
+});

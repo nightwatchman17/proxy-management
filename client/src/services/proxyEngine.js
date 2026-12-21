@@ -1,4 +1,10 @@
-import { validateCandidate, buildTeacherDayLoad, totalLoad, teacherHasSubject } from './validation.js';
+import {
+  validateCandidate,
+  buildTeacherDayLoad,
+  totalLoad,
+  teacherHasSubject,
+  classAssignmentKey,
+} from './validation.js';
 
 /**
  * Pure proxy assignment engine. No I/O, no localStorage, no UI.
@@ -31,6 +37,8 @@ export function generateProxyPlan(input) {
 
   const existingForDate = existingAssignments.filter((a) => a.date === date && a.status !== 'CANCELLED');
   const alreadyAssignedSlotIds = new Set(existingForDate.map((a) => a.routineSlotId));
+  const alreadyAssignedClassKeys = new Set(existingForDate.map((a) => classAssignmentKey(a)));
+  const affectedClassKeys = new Set(affectedSlots.map((slot) => classAssignmentKey({ ...slot, date })));
 
   const dayRoutines = routines.filter((s) => s.day === day);
   const loadMap = buildTeacherDayLoad({ date, routines: dayRoutines, assignments: existingAssignments });
@@ -46,15 +54,59 @@ export function generateProxyPlan(input) {
 
   const workItems = [];
   const skipped = [];
+  const seenClassKeys = new Set();
   for (const slot of affectedSlots) {
+    const classKey = classAssignmentKey({ ...slot, date });
     if (alreadyAssignedSlotIds.has(slot.id)) {
-      skipped.push({ routineSlotId: slot.id, reason: 'Assignment already exists for this slot/date' });
+      skipped.push({
+        routineSlotId: slot.id,
+        reason: 'Assignment already exists for this slot/date',
+        type: 'existing-slot',
+      });
       continue;
     }
-    workItems.push(slot);
+    if (alreadyAssignedClassKeys.has(classKey)) {
+      skipped.push({
+        routineSlotId: slot.id,
+        reason: 'A proxy is already assigned for this class/date',
+        type: 'duplicate-class',
+      });
+      continue;
+    }
+    if (seenClassKeys.has(classKey)) {
+      skipped.push({
+        routineSlotId: slot.id,
+        reason: 'A proxy is already assigned for this class/date',
+        type: 'duplicate-class',
+      });
+      continue;
+    }
+    seenClassKeys.add(classKey);
+    workItems.push({ slot, classKey });
   }
 
-  const decorated = workItems.map((slot) => ({ slot, eligibleCount: countEligible(slot) }));
+  // A class is managed once per day. Keep its earliest slot as the representative.
+  const earliestByClass = new Map();
+  for (const item of workItems) {
+    const current = earliestByClass.get(item.classKey);
+    if (!current || compareSlotOrder(item.slot, current.slot) < 0) {
+      earliestByClass.set(item.classKey, item);
+    }
+  }
+  const keptItems = new Set(earliestByClass.values());
+  for (const item of workItems) {
+    if (!keptItems.has(item)) {
+      skipped.push({
+        routineSlotId: item.slot.id,
+        reason: 'Another slot already covers this class/date',
+        type: 'duplicate-class',
+      });
+    }
+  }
+
+  // The engine only schedules the kept one-per-class items.
+  // Anything the caller already-saved on the same class/date is left untouched.
+  const decorated = [...keptItems].map(({ slot }) => ({ slot, eligibleCount: countEligible(slot) }));
   decorated.sort((a, b) => {
     if (a.eligibleCount !== b.eligibleCount) return a.eligibleCount - b.eligibleCount;
     const ta = timeToMinutesSafe(a.slot.startTime);
@@ -132,14 +184,26 @@ export function generateProxyPlan(input) {
       date,
       day,
       absentTeacherCount: absentTeacherIds.size,
-      affectedClassCount: affectedSlots.length,
+      affectedClassCount: affectedClassKeys.size,
+      generatedClassCount: keptItems.size,
       generatedCount: newAssignments.length,
       assignedCount: newAssignments.filter((a) => a.status === 'ASSIGNED').length,
       unassignedCount: newAssignments.filter((a) => a.status === 'UNASSIGNED').length,
       skippedDuplicateCount: skipped.length,
+      skippedDuplicateClassCount: skipped.filter((s) => s.type === 'duplicate-class').length,
       skipped,
     },
   };
+}
+
+function compareSlotOrder(a, b) {
+  const startDiff = timeToMinutesSafe(a.startTime) - timeToMinutesSafe(b.startTime);
+  if (startDiff !== 0) return startDiff;
+  const endDiff = timeToMinutesSafe(a.endTime) - timeToMinutesSafe(b.endTime);
+  if (endDiff !== 0) return endDiff;
+  const periodDiff = String(a.periodLabel || '').localeCompare(String(b.periodLabel || ''));
+  if (periodDiff !== 0) return periodDiff;
+  return String(a.id).localeCompare(String(b.id));
 }
 
 function timeToMinutesSafe(hhmm) {

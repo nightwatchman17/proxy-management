@@ -49,6 +49,28 @@ export function normalizeSubject(s) {
   return String(s || '').trim().toLowerCase();
 }
 
+/**
+ * One proxy is enough for a class on a date.
+ * Version/section/subject keep genuinely different classes separate.
+ */
+export function classAssignmentKey(item = {}) {
+  return [
+    String(item.date ?? '').trim(),
+    String(item.version ?? '').trim(),
+    String(item.className ?? '').trim(),
+    String(item.section ?? '').trim(),
+    String(item.subject ?? '').trim(),
+  ].join('|');
+}
+
+/** True when another active assignment already covers the same class/date. */
+export function hasDuplicateActiveClassAssignment(assignments, item, ignoreId = null) {
+  const key = classAssignmentKey(item);
+  return (assignments || []).some((a) =>
+    a.id !== ignoreId && a.status !== 'CANCELLED' && classAssignmentKey(a) === key
+  );
+}
+
 export function teacherHasSubject(teacher, subject) {
   const target = normalizeSubject(subject);
   if (!target) return false;

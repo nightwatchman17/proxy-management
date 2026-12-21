@@ -12,6 +12,8 @@ import {
   validateCandidate,
   assertValidManualAssignment,
   teacherHasSubject,
+  classAssignmentKey,
+  hasDuplicateActiveClassAssignment,
 } from '../services/validation.js';
 
 const asArray = (v) => (Array.isArray(v) ? v : []);
@@ -240,6 +242,10 @@ const assignments = {
       ? nextPatch.proxyTeacherId
       : existing.proxyTeacherId;
 
+    if (nextStatus !== 'CANCELLED' && hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
+      throw new Error('Another active assignment already exists for this class/date');
+    }
+
     if (nextStatus === 'CANCELLED') {
       nextPatch.status = 'CANCELLED';
       return patchRaw(id, nextPatch);
@@ -303,6 +309,10 @@ const assignments = {
       assignments: state.assignments,
     });
 
+    if (hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
+      throw new Error('Another active assignment already exists for this class/date');
+    }
+
     const candidates = [];
     for (const candidate of state.teachers.filter((t) => t.active)) {
       const v = validateCandidate({
@@ -344,7 +354,8 @@ const assignments = {
   /** Generate a plan and persist only the absence set. */
   async generate(date, absentTeacherIds) {
     if (!date) throw new Error('date is required');
-    await absences.set(date, absentTeacherIds);
+    const priorReason = readState().absences.find((a) => a.date === date)?.reason || '';
+    await absences.set(date, absentTeacherIds, priorReason);
     const state = readState();
     const plan = generateProxyPlan({
       date,
@@ -374,7 +385,9 @@ const assignments = {
       routines: state.routines.filter((r) => r.day === day),
       assignments: state.assignments,
     });
-    const usedSlots = new Set(state.assignments.filter((a) => a.date === date && a.status !== 'CANCELLED').map((a) => a.routineSlotId));
+    const activeForDate = state.assignments.filter((a) => a.date === date && a.status !== 'CANCELLED');
+    const usedSlots = new Set(activeForDate.map((a) => a.routineSlotId));
+    const usedClassKeys = new Set(activeForDate.map((a) => classAssignmentKey(a)));
 
     const toCreate = [];
     const errors = [];

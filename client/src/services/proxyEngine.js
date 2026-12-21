@@ -178,6 +178,15 @@ export function generateProxyPlan(input) {
     }
   }
 
+  // Group the review list by absent teacher, then by time, so one teacher's
+  // proxies stay together before the next teacher's.
+  newAssignments.sort((a, b) =>
+    String(a.absentTeacherName || '').localeCompare(String(b.absentTeacherName || '')) ||
+    timeToMinutesSafe(a.startTime) - timeToMinutesSafe(b.startTime) ||
+    String(a.className || '').localeCompare(String(b.className || '')) ||
+    String(a.routineSlotId).localeCompare(String(b.routineSlotId))
+  );
+
   return {
     assignments: newAssignments,
     summary: {
@@ -203,6 +212,10 @@ function compareSlotOrder(a, b) {
   if (endDiff !== 0) return endDiff;
   const periodDiff = String(a.periodLabel || '').localeCompare(String(b.periodLabel || ''));
   if (periodDiff !== 0) return periodDiff;
+  const versionDiff = String(a.version || '').localeCompare(String(b.version || ''));
+  if (versionDiff !== 0) return versionDiff;
+  const subjectDiff = String(a.subject || '').localeCompare(String(b.subject || ''));
+  if (subjectDiff !== 0) return subjectDiff;
   return String(a.id).localeCompare(String(b.id));
 }
 

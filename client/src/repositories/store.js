@@ -38,6 +38,40 @@ function defaultState() {
   };
 }
 
+/**
+ * One-off cleanup for data saved before the one-proxy-per-class rule.
+ * Cancels (never deletes) later duplicates of the same absent teacher's class
+ * on the same date, so history stays intact.
+ */
+function migrateDuplicateClassAssignments(state) {
+  if (state?.settings?.classDedupeMigrated || !Array.isArray(state.assignments)) {
+    return { state, changed: false };
+  }
+  let changed = false;
+  const seen = new Map();
+  const ordered = [...state.assignments].sort((a, b) =>
+    String(a.date || '').localeCompare(String(b.date || '')) ||
+    String(a.startTime || '').localeCompare(String(b.startTime || '')) ||
+    String(a.id || '').localeCompare(String(b.id || ''))
+  );
+  for (const a of ordered) {
+    if (a.status === 'CANCELLED') continue;
+    const key = [a.date, a.absentTeacherId, a.className, a.section || '']
+      .map((v) => String(v ?? '').trim().toLowerCase())
+      .join('|');
+    if (seen.has(key)) {
+      a.status = 'CANCELLED';
+      a.note = 'Auto-cancelled: duplicate proxy for the same class/date';
+      a.updatedAt = new Date().toISOString();
+      changed = true;
+    } else {
+      seen.set(key, a.id);
+    }
+  }
+  state.settings = { ...(state.settings || {}), classDedupeMigrated: true };
+  return { state, changed: true };
+}
+
 export function readState() {
   if (cache) return cache;
   try {
@@ -45,7 +79,9 @@ export function readState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed?.version === VERSION) {
-        cache = parsed;
+        const { state, changed } = migrateDuplicateClassAssignments(parsed);
+        cache = state;
+        if (changed) writeState(cache);
         return cache;
       }
     }

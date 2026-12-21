@@ -37,6 +37,21 @@ export default function Dashboard({ date, onNavigate }) {
     <div className="space-y-7">
       {err && <div className="alert-error"><AlertTriangle size={18} className="shrink-0" />{err}</div>}
 
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-brand-900 p-7 text-white shadow-panel">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-500/30 blur-3xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-300">Overview</p>
+            <h2 className="mt-2 text-2xl font-semibold text-white">{date}</h2>
+            <p className="mt-1 text-slate-300">A quick snapshot of the day&apos;s proxy workload.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-primary" onClick={() => onNavigate('absences')}>Mark absence</button>
+            <button className="btn-secondary" onClick={() => onNavigate('assignments')}>Review assignments</button>
+          </div>
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={Users} label="Total teachers" value={data?.totalTeachers} />
         <Stat icon={Users} label="Active teachers" value={data?.activeTeachers} tone="emerald" />

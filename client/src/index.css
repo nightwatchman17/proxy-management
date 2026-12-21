@@ -4,17 +4,17 @@
 
 @layer base {
   html {
-    font-size: 18px;
+    font-size: 19px;
     color-scheme: light;
   }
 
   body {
     @apply text-slate-800 antialiased;
-    background-color: #e7ecf4;
+    background-color: #e4eaf3;
     background-image:
-      radial-gradient(1100px 520px at 6% -12%, rgba(36, 82, 201, 0.16), transparent 62%),
-      radial-gradient(900px 480px at 102% -4%, rgba(124, 58, 237, 0.10), transparent 58%),
-      linear-gradient(180deg, #eef2f9 0%, #e4e9f2 100%);
+      radial-gradient(1100px 520px at 6% -12%, rgba(36, 82, 201, 0.18), transparent 62%),
+      radial-gradient(900px 480px at 102% -4%, rgba(124, 58, 237, 0.12), transparent 58%),
+      linear-gradient(180deg, #edf1f8 0%, #dfe6f0 100%);
     background-attachment: fixed;
     line-height: 1.55;
   }
@@ -34,11 +34,11 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-300/70 bg-white shadow-soft ring-1 ring-slate-900/[0.02];
+    @apply rounded-2xl border border-slate-300/70 bg-gradient-to-b from-white to-slate-50 shadow-soft ring-1 ring-slate-900/[0.02];
   }
 
   .card-header {
-    @apply flex flex-col gap-3 border-b border-slate-200 bg-slate-100/70 px-6 py-5 sm:flex-row sm:items-center sm:justify-between;
+    @apply flex flex-col gap-3 border-b border-slate-200 bg-slate-100/80 px-6 py-5 sm:flex-row sm:items-center sm:justify-between;
   }
 
   .section-title {
@@ -58,7 +58,7 @@
   }
 
   .btn-secondary {
-    @apply btn border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus:ring-slate-400;
+    @apply btn border border-slate-300 bg-slate-100 text-slate-700 shadow-sm hover:border-slate-400 hover:bg-white focus:ring-slate-400;
   }
 
   .btn-danger {
@@ -66,7 +66,7 @@
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+    @apply w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100;
   }
 
   .label {
@@ -78,7 +78,7 @@
   }
 
   .table-td {
-    @apply border-b border-slate-100 px-5 py-4 align-middle text-base text-slate-700;
+    @apply border-b border-slate-200/70 px-5 py-4 align-middle text-base text-slate-700;
   }
 
   .data-table {
@@ -89,8 +89,12 @@
     @apply transition-colors duration-150;
   }
 
+  .data-table tbody tr:nth-child(even) {
+    @apply bg-slate-50/70;
+  }
+
   .data-table tbody tr:hover {
-    @apply bg-brand-50/70;
+    @apply bg-brand-50;
   }
 
   .badge {
@@ -110,7 +114,7 @@
   }
 
   .pill {
-    @apply inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm;
+    @apply inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm;
   }
 
   .pill-dark {

@@ -26,7 +26,8 @@ export default function Assignments({ date }) {
         api.absences.list({ date }),
         api.dashboard.daily(date),
       ]);
-      setSaved(a); setRows(a); setTeachers(t); setAbsences(ab);
+      const active = a.filter((x) => x.status !== 'CANCELLED');
+      setSaved(active); setRows(active); setTeachers(t); setAbsences(ab);
       setWorkloads(new Map((dash.busiest || []).map((b) => [b.teacherId, b.total])));
     } catch (e) { setErr(e.message); }
   };
@@ -34,15 +35,37 @@ export default function Assignments({ date }) {
 
   const absentIds = useMemo(() => new Set(absences.map((a) => a.teacherId)), [absences]);
 
+  // Keep every absent teacher's proxies together, then order each group by time.
+  const groupedRows = useMemo(() => {
+    const ordered = [...rows].sort((a, b) =>
+      String(a.absentTeacherName || '').localeCompare(String(b.absentTeacherName || '')) ||
+      String(a.startTime || '').localeCompare(String(b.startTime || '')) ||
+      String(a.className || '').localeCompare(String(b.className || ''))
+    );
+    const counts = new Map();
+    for (const r of ordered) {
+      const key = r.absentTeacherId || r.absentTeacherName;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    let previous = null;
+    return ordered.map((r) => {
+      const key = r.absentTeacherId || r.absentTeacherName;
+      const groupStart = key !== previous;
+      previous = key;
+      return { ...r, groupStart, groupSize: counts.get(key) || 1 };
+    });
+  }, [rows]);
+
   const generate = async () => {
     setBusy(true); setErr(''); setNotice('');
     try {
       const plan = await api.assignments.generate(date, [...absentIds]);
       setRows(plan.assignments);
       setSummary(plan.summary);
+      const dup = plan.summary.skippedDuplicateClassCount || 0;
       setNotice(plan.summary.affectedClassCount === 0
         ? 'No classes found for absent teachers on this date (check the day/routine).'
-        : `Plan generated: ${plan.summary.assignedCount} assigned, ${plan.summary.unassignedCount} unassigned.`);
+        : `Plan generated: ${plan.summary.assignedCount} assigned, ${plan.summary.unassignedCount} unassigned${dup ? ` · ${dup} duplicate class slot(s) skipped` : ''}.`);
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
@@ -157,9 +180,23 @@ export default function Assignments({ date }) {
               <th className="table-th">Status</th><th className="table-th text-right">Actions</th>
             </tr></thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="table-td font-medium text-slate-900">{r.absentTeacherName}</td>
+              {groupedRows.map((r) => (
+                <React.Fragment key={r.id}>
+                {r.groupStart && (
+                  <tr className="bg-slate-100/80">
+                    <td colSpan={8} className="border-b border-slate-200 px-5 py-3">
+                      <span className="inline-flex items-center gap-2 text-base font-semibold text-slate-700">
+                        <span className="h-2 w-2 rounded-full bg-brand-500" />
+                        {r.absentTeacherName}
+                        <span className="text-sm font-medium text-slate-500">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
+                      </span>
+                    </td>
+                  </tr>
+                )}
+                <tr className="hover:bg-brand-50/70">
+                  <td className="table-td font-medium text-slate-900">
+                    {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-400">↳</span>}
+                  </td>
                   <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-sm text-slate-500">{r.version}</div></td>
                   <td className="table-td">{r.subject}</td>
                   <td className="table-td"><div className="text-sm text-slate-600">{r.periodLabel || '—'}</div><div className="font-mono text-sm text-slate-500">{r.startTime}–{r.endTime}</div></td>
@@ -177,6 +214,7 @@ export default function Assignments({ date }) {
                     </div>
                   </td>
                 </tr>
+                </React.Fragment>
               ))}
               {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-10">
                 No assignments yet. Mark absences, then click <strong>Generate for all absences</strong>.

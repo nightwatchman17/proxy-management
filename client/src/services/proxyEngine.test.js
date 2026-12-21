@@ -284,6 +284,38 @@ test('existing saved assignment blocks duplicate class proxy on save', () => {
   assert.equal(proxyFor8a.length, 0, 'Do not generate duplicate proxy for already-covered class/date');
 });
 
+test('same class across JIDSC and NDMSC still gets only ONE proxy', () => {
+  const teachers = [
+    mkTeacher('t1', 'Teacher One', ['ICT']),
+    mkTeacher('t2', 'Teacher Two', ['ICT']),
+    mkTeacher('t3', 'Teacher Three', ['ICT']),
+  ];
+  const routines = [
+    mkSlot('s1', 't1', '09:00', '09:45', 'ICT', { className: '6C', section: 'A', version: 'JIDSC' }),
+    mkSlot('s2', 't1', '11:15', '12:00', 'ICT', { className: '6C', section: 'A', version: 'NDMSC' }),
+  ];
+  const { assignments, summary } = run(teachers, routines, ['t1']);
+  assert.equal(assignments.length, 1, 'Only one proxy for class 6C on this date');
+  assert.equal(summary.skippedDuplicateClassCount, 1);
+});
+
+test('assignments are grouped by absent teacher', () => {
+  const teachers = [
+    mkTeacher('abs1', 'A Teacher', ['Math']),
+    mkTeacher('abs2', 'B Teacher', ['Math']),
+    mkTeacher('p1', 'Proxy 1', ['Math']),
+    mkTeacher('p2', 'Proxy 2', ['Math']),
+  ];
+  const routines = [
+    mkSlot('a1', 'abs1', '09:00', '09:45', 'Math', { className: '1A' }),
+    mkSlot('a2', 'abs1', '11:00', '11:45', 'Math', { className: '1B' }),
+    mkSlot('b1', 'abs2', '10:00', '10:45', 'Math', { className: '2A' }),
+    mkSlot('b2', 'abs2', '12:00', '12:45', 'Math', { className: '2B' }),
+  ];
+  const names = run(teachers, routines, ['abs1', 'abs2']).assignments.map((a) => a.absentTeacherName);
+  assert.deepEqual(names, ['A Teacher', 'A Teacher', 'B Teacher', 'B Teacher']);
+});
+
 test('different class/section combos each get their own proxy even with overlapping times', () => {
   // Even if slots overlap in time, different class/section should each get a proxy
   const teachers = [

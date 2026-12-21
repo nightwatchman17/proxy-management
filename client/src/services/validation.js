@@ -51,16 +51,12 @@ export function normalizeSubject(s) {
 
 /**
  * One proxy is enough for a class on a date.
- * Version/section/subject keep genuinely different classes separate.
+ * A class is identified by date + class name + section, so the same class
+ * never receives two proxies (even across versions, subjects or periods).
  */
 export function classAssignmentKey(item = {}) {
-  return [
-    String(item.date ?? '').trim(),
-    String(item.version ?? '').trim(),
-    String(item.className ?? '').trim(),
-    String(item.section ?? '').trim(),
-    String(item.subject ?? '').trim(),
-  ].join('|');
+  const norm = (v) => String(v ?? '').trim().toLowerCase();
+  return [norm(item.date), norm(item.className), norm(item.section)].join('|');
 }
 
 /** True when another active assignment already covers the same class/date. */

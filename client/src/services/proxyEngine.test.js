@@ -279,8 +279,6 @@ test('existing saved assignment blocks duplicate class proxy on save', () => {
   ];
   // The rule should reject the duplicate on save
   const res = run(teachers, routines, ['t1'], existing);
-  console.log('Res summary:', JSON.stringify(res.summary, null, 2));
-  console.log('Res skipped:', JSON.stringify(res.summary.skipped));
   const proxyFor8a = res.assignments.filter((a) => a.className === '8A' && a.section === 'A');
   // Should not generate another proxy for the already-covered class
   assert.equal(proxyFor8a.length, 0, 'Do not generate duplicate proxy for already-covered class/date');

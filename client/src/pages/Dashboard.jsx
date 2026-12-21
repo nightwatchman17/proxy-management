@@ -5,15 +5,17 @@ import StatusBadge from '../components/StatusBadge.jsx';
 
 function Stat({ icon: Icon, label, value, tone = 'brand' }) {
   const tones = {
-    brand: 'bg-brand-50 text-brand-600',
-    amber: 'bg-amber-50 text-amber-600',
-    emerald: 'bg-emerald-50 text-emerald-600',
-    slate: 'bg-slate-100 text-slate-600',
+    brand: { tile: 'bg-brand-50 text-brand-600', bar: 'from-brand-500 to-brand-400' },
+    amber: { tile: 'bg-amber-50 text-amber-600', bar: 'from-amber-500 to-amber-400' },
+    emerald: { tile: 'bg-emerald-50 text-emerald-600', bar: 'from-emerald-500 to-emerald-400' },
+    slate: { tile: 'bg-slate-100 text-slate-600', bar: 'from-slate-500 to-slate-400' },
   };
+  const t = tones[tone] || tones.brand;
   return (
-    <div className="card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-panel">
+    <div className="card group relative overflow-hidden p-6 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-panel">
+      <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.bar}`} />
       <div className="flex items-start gap-4">
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.tile}`}>
           <Icon size={21} />
         </div>
         <div className="min-w-0">

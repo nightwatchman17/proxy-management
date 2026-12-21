@@ -76,7 +76,7 @@ export default function Absences({ date, onDone }) {
               className={`relative rounded-2xl border p-5 text-left transition-all duration-150 hover:-translate-y-0.5 ${
                 on
                   ? 'border-red-300 bg-red-50 shadow-soft'
-                  : 'border-slate-200 bg-white shadow-sm hover:border-brand-300 hover:shadow-panel'
+                  : 'border-slate-300/70 bg-slate-50 shadow-sm hover:border-brand-300 hover:bg-white hover:shadow-panel'
               }`}
             >
               <div className="flex items-start justify-between gap-2">

@@ -14,11 +14,13 @@ const NAV = [
 
 export default function Layout({ active, onNavigate, date, onDateChange, onReset, children }) {
   const today = new Date().toISOString().slice(0, 10);
+  const activeLabel = NAV.find((n) => n.id === active)?.label || 'Dashboard';
 
   return (
     <div className="min-h-screen text-slate-800 lg:flex">
       <aside className="relative flex w-full shrink-0 flex-col overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-200 shadow-panel lg:min-h-screen lg:w-72">
-        <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-brand-500/20 blur-3xl" />
+        <div className="relative flex items-center gap-3 border-b border-white/10 px-6 py-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-lg shadow-slate-950/40">
             <School size={22} className="text-white" />
           </div>
@@ -28,7 +30,7 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
           </div>
         </div>
 
-        <div className="px-6 pb-2 pt-6 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
+        <div className="relative px-6 pb-2 pt-6 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
           Workspace
         </div>
         <nav className="relative flex gap-1 overflow-x-auto px-3 pb-4 lg:flex-col">
@@ -52,29 +54,27 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
           })}
         </nav>
 
-        <div className="mt-auto hidden items-center gap-2 border-t border-white/10 px-6 py-5 text-sm text-slate-400 lg:flex">
+        <div className="relative mt-auto hidden items-center gap-2 border-t border-white/10 px-6 py-5 text-sm text-slate-400 lg:flex">
           <RotateCcw size={16} /> Local-first · no server required
         </div>
       </aside>
 
       <main className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 px-6 py-5 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-30 border-b border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 px-6 py-5 shadow-lg shadow-slate-950/10 lg:px-8">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-center gap-4">
-              <div className="hidden h-12 w-1.5 rounded-full bg-gradient-to-b from-brand-500 to-brand-700 sm:block" />
+              <div className="hidden h-12 w-1.5 rounded-full bg-gradient-to-b from-brand-400 to-brand-700 sm:block" />
               <div>
-                <h1 className="text-2xl font-semibold">
-                  {NAV.find((n) => n.id === active)?.label || 'Dashboard'}
-                </h1>
-                <p className="mt-1 text-sm text-slate-500">Smart Teacher Proxy Management System</p>
+                <h1 className="text-2xl font-semibold text-white">{activeLabel}</h1>
+                <p className="mt-1 text-sm text-slate-400">Smart Teacher Proxy Management System</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="pill hidden sm:inline-flex">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Local data
+              <span className="pill-dark hidden sm:inline-flex">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" /> Local data
               </span>
-              <label className="text-sm font-medium text-slate-500">Selected date</label>
+              <label className="text-sm font-medium text-slate-400">Selected date</label>
               <input
                 type="date"
                 className="input w-auto min-w-[11rem]"

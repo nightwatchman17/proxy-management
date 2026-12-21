@@ -53,7 +53,7 @@ export default function Routines() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="flex items-center gap-2">
           <Filter size={16} className="text-slate-400" />
@@ -63,15 +63,21 @@ export default function Routines() {
           <select className="input w-auto" value={filters.version} onChange={(e) => setFilters({ ...filters, version: e.target.value })}>
             <option value="">All versions</option><option>JIDSC</option><option>NDMSC</option>
           </select>
-          <span className="text-xs text-slate-500">{slots.length} slots</span>
+          <span className="pill">{slots.length} slots</span>
         </div>
-        <button className="btn-primary" onClick={openNew}><Plus size={16} /> Add slot</button>
+        <button className="btn-primary" onClick={openNew}><Plus size={17} /> Add slot</button>
       </div>
-      {err && <div className="rounded-lg bg-red-50 text-red-700 px-4 py-3 text-sm">{err}</div>}
+      {err && <div className="alert-error">{err}</div>}
 
       <div className="card overflow-hidden">
+        <div className="card-header">
+          <div>
+            <h2 className="section-title">Routine slots</h2>
+            <p className="muted mt-1">Actual start and end times drive conflict checks</p>
+          </div>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="data-table">
             <thead><tr>
               <th className="table-th">Day</th><th className="table-th">Version</th><th className="table-th">Teacher</th><th className="table-th">Class</th><th className="table-th">Subject</th><th className="table-th">Period</th><th className="table-th">Actual time</th><th className="table-th text-right">Action</th>
             </tr></thead>
@@ -83,12 +89,12 @@ export default function Routines() {
                   <td className="table-td font-medium">{tmap.get(r.teacherId)?.name || r.teacherName || r.teacherId}</td>
                   <td className="table-td">{r.className}</td>
                   <td className="table-td">{r.subject}</td>
-                  <td className="table-td text-slate-500 text-xs">{r.periodLabel || '—'}</td>
-                  <td className="table-td font-mono text-xs">{r.startTime}–{r.endTime}</td>
+                  <td className="table-td text-slate-500">{r.periodLabel || '—'}</td>
+                  <td className="table-td font-mono text-sm">{r.startTime}–{r.endTime}</td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
-                      <button className="p-2 rounded-md hover:bg-slate-100" title="Edit" onClick={() => openEdit(r)}><Pencil size={15} /></button>
-                      <button className="p-2 rounded-md hover:bg-red-50 text-red-600" title="Delete" onClick={() => remove(r.id)}><Trash2 size={15} /></button>
+                      <button className="icon-btn" title="Edit" onClick={() => openEdit(r)}><Pencil size={17} /></button>
+                      <button className="icon-btn hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
@@ -119,7 +125,7 @@ export default function Routines() {
             <div><label className="label">Start time</label><input type="time" className="input" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></div>
             <div><label className="label">End time</label><input type="time" className="input" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></div>
           </div>
-          {err && <div className="rounded-lg bg-red-50 text-red-700 px-3 py-2 text-sm">{err}</div>}
+          {err && <div className="alert-error">{err}</div>}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button>
             <button className="btn-primary">{editing ? 'Save changes' : 'Add slot'}</button>

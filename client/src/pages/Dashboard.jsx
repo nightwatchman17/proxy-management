@@ -11,11 +11,15 @@ function Stat({ icon: Icon, label, value, tone = 'brand' }) {
     slate: 'bg-slate-100 text-slate-600',
   };
   return (
-    <div className="card p-5 flex items-start gap-4">
-      <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${tones[tone]}`}><Icon size={20} /></div>
-      <div>
-        <div className="text-2xl font-semibold text-slate-900">{value ?? '—'}</div>
-        <div className="text-xs text-slate-500 mt-0.5">{label}</div>
+    <div className="card p-6 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-panel">
+      <div className="flex items-start gap-4">
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+          <Icon size={21} />
+        </div>
+        <div className="min-w-0">
+          <div className="text-3xl font-semibold leading-tight text-slate-900">{value ?? '—'}</div>
+          <div className="mt-1 text-sm font-medium text-slate-500">{label}</div>
+        </div>
       </div>
     </div>
   );
@@ -28,51 +32,58 @@ export default function Dashboard({ date, onNavigate }) {
   useEffect(() => { load(); }, [date]);
 
   return (
-    <div className="space-y-6">
-      {err && <div className="rounded-lg bg-red-50 text-red-700 px-4 py-3 text-sm">{err}</div>}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="space-y-7">
+      {err && <div className="alert-error"><AlertTriangle size={18} className="shrink-0" />{err}</div>}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={Users} label="Total teachers" value={data?.totalTeachers} />
         <Stat icon={Users} label="Active teachers" value={data?.activeTeachers} tone="emerald" />
         <Stat icon={UserMinus} label="Absent on selected date" value={data?.absentTeachers} tone="amber" />
-        <Stat icon={ClipboardList} label="Assignments on selected date" value={data?.assignments} />
+        <Stat icon={ClipboardList} label="Assignments on selected date" value={data?.assignments} tone="slate" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="card">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900">Workload leaders</h2>
-            <span className="text-xs text-slate-500">Regular + proxy</span>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <section className="card overflow-hidden">
+          <div className="card-header">
+            <div>
+              <h2 className="section-title">Workload leaders</h2>
+              <p className="muted mt-1">Regular + proxy classes</p>
+            </div>
+            <span className="pill">Top 5</span>
           </div>
-          <div className="p-5 space-y-3">
+          <div className="space-y-4 p-6">
             {(data?.busiest || []).map((b) => (
-              <div key={b.teacherId} className="flex items-center gap-3">
-                <div className="w-40 shrink-0 text-sm text-slate-700 truncate">{b.name}</div>
-                <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-brand-500 rounded-full" style={{ width: `${Math.min(100, (b.total / 8) * 100)}%` }} />
+              <div key={b.teacherId} className="flex items-center gap-4">
+                <div className="w-44 shrink-0 truncate text-base font-medium text-slate-700">{b.name}</div>
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400" style={{ width: `${Math.min(100, (b.total / 8) * 100)}%` }} />
                 </div>
-                <div className="w-12 text-right text-sm font-medium">{b.total}</div>
+                <div className="w-10 text-right text-base font-semibold text-slate-900">{b.total}</div>
               </div>
             ))}
-            {!data?.busiest?.length && <p className="text-sm text-slate-500">No routines found.</p>}
+            {!data?.busiest?.length && <p className="muted">No routines found.</p>}
           </div>
         </section>
 
-        <section className="card">
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900">Absences on {date}</h2>
-            <button className="text-sm text-brand-600 hover:underline flex items-center gap-1" onClick={() => onNavigate('absences')}>
-              Manage <ArrowRight size={14} />
+        <section className="card overflow-hidden">
+          <div className="card-header">
+            <div>
+              <h2 className="section-title">Absences on {date}</h2>
+              <p className="muted mt-1">Teachers unavailable for this date</p>
+            </div>
+            <button className="text-sm font-semibold text-brand-600 hover:text-brand-700" onClick={() => onNavigate('absences')}>
+              <span className="inline-flex items-center gap-1">Manage <ArrowRight size={15} /></span>
             </button>
           </div>
-          <div className="p-5">
+          <div className="p-6">
             {data?.recentAbsences?.length ? (
               <div className="flex flex-wrap gap-2">
                 {data.recentAbsences.map((a) => (
-                  <span key={a.id} className="badge bg-amber-50 text-amber-700 ring-1 ring-amber-200">{a.teacherName}</span>
+                  <span key={a.id} className="badge bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">{a.teacherName}</span>
                 ))}
               </div>
-            ) : <p className="text-sm text-slate-500">No absences recorded for this date.</p>}
-            <div className="mt-5 flex gap-2">
+            ) : <p className="muted">No absences recorded for this date.</p>}
+            <div className="mt-6 flex flex-wrap gap-2">
               <button className="btn-secondary" onClick={() => onNavigate('absences')}>Mark absence</button>
               <button className="btn-primary" onClick={() => onNavigate('assignments')}>View assignments</button>
             </div>
@@ -81,15 +92,15 @@ export default function Dashboard({ date, onNavigate }) {
       </div>
 
       {data?.byStatus && (
-        <section className="card p-5">
-          <h2 className="font-semibold text-slate-900 mb-4 flex items-center gap-2"><AlertTriangle size={18} /> Assignment status breakdown</h2>
+        <section className="card p-6">
+          <h2 className="section-title mb-5 flex items-center gap-2"><AlertTriangle size={19} className="text-amber-500" /> Assignment status breakdown</h2>
           <div className="flex flex-wrap gap-3">
             {Object.entries(data.byStatus).map(([s, c]) => (
-              <div key={s} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                <StatusBadge status={s} /> <span className="text-sm font-medium">{c}</span>
+              <div key={s} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5">
+                <StatusBadge status={s} /> <span className="text-base font-semibold text-slate-800">{c}</span>
               </div>
             ))}
-            {Object.keys(data.byStatus).length === 0 && <p className="text-sm text-slate-500">No assignments saved yet.</p>}
+            {Object.keys(data.byStatus).length === 0 && <p className="muted">No assignments saved yet.</p>}
           </div>
         </section>
       )}

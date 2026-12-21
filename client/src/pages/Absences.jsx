@@ -39,67 +39,79 @@ export default function Absences({ date, onDone }) {
   const save = async () => {
     setBusy(true); setErr('');
     try {
-      await api.absences.set(date, [...selected]);
+      await api.absences.set(date, [...selected], reason.trim());
       onDone();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-sm font-medium text-slate-900">{date} · {dayName(date)}</div>
-          <div className="text-xs text-slate-500">Click a teacher to toggle absence for this date.</div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input className="input pl-9 w-full sm:w-64" placeholder="Search teacher..." value={search} onChange={(e) => setSearch(e.target.value)} />
+    <div className="space-y-6">
+      <section className="card p-6">
+        <div className="card-header -mx-6 -mt-6 mb-6">
+          <div>
+            <h2 className="section-title">{date} · {dayName(date)}</h2>
+            <p className="muted mt-1">Click a teacher to toggle absence for this date.</p>
           </div>
-          <div className="rounded-lg bg-amber-50 text-amber-700 px-3 py-2 text-sm font-medium">
-            {selected.size} selected
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input className="input pl-11 sm:w-72" placeholder="Search teacher..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <span className="pill border-amber-200 bg-amber-50 text-amber-700">
+              {selected.size} selected
+            </span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {err && <div className="rounded-lg bg-red-50 text-red-700 px-4 py-3 text-sm">{err}</div>}
+      {err && <div className="alert-error">{err}</div>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {filtered.map((t) => {
           const on = selected.has(t.id);
           return (
             <button
               key={t.id}
               onClick={() => toggle(t.id)}
-              className={`relative rounded-xl border p-4 text-left transition-all ${
-                on ? 'border-red-300 bg-red-50 shadow-sm' : 'border-slate-200 bg-white hover:border-brand-300 hover:shadow-sm'
+              className={`relative rounded-2xl border p-5 text-left transition-all duration-150 hover:-translate-y-0.5 ${
+                on
+                  ? 'border-red-300 bg-red-50 shadow-soft'
+                  : 'border-slate-200 bg-white shadow-sm hover:border-brand-300 hover:shadow-panel'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold ${on ? 'bg-red-100 text-red-700' : 'bg-brand-50 text-brand-700'}`}>
+                <div className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold ${on ? 'bg-red-100 text-red-700' : 'bg-brand-50 text-brand-700'}`}>
                   {t.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
                 </div>
-                {on && <span className="h-5 w-5 rounded-full bg-red-600 text-white flex items-center justify-center"><Check size={13} /></span>}
+                {on && (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white">
+                    <Check size={14} />
+                  </span>
+                )}
               </div>
-              <div className="mt-3 text-sm font-medium text-slate-900 leading-tight">{t.name}</div>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {(t.subjects || []).slice(0, 2).map((s) => <span key={s} className="text-[10px] rounded bg-slate-100 text-slate-600 px-1.5 py-0.5">{s}</span>)}
+              <div className="mt-4 truncate text-base font-semibold text-slate-900">{t.name}</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(t.subjects || []).slice(0, 2).map((s) => (
+                  <span key={s} className="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">{s}</span>
+                ))}
               </div>
             </button>
           );
         })}
-        {filtered.length === 0 && <p className="col-span-full text-sm text-slate-500 py-8 text-center">No active teachers match your search.</p>}
+        {filtered.length === 0 && <p className="muted col-span-full py-10 text-center">No active teachers match your search.</p>}
       </div>
 
-      <div className="card p-5 flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <UserMinus size={16} className="text-amber-600" />
-          <input className="input w-full sm:w-80" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <section className="card p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 text-base text-slate-600">
+            <UserMinus size={19} className="shrink-0 text-amber-600" />
+            <input className="input sm:w-96" placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <button className="btn-primary" disabled={busy} onClick={save}>
+            {busy ? 'Saving...' : 'Save & generate proxies'} <ArrowRight size={17} />
+          </button>
         </div>
-        <button className="btn-primary" disabled={busy} onClick={save}>
-          {busy ? 'Saving...' : 'Save & generate proxies'} <ArrowRight size={16} />
-        </button>
-      </div>
+      </section>
     </div>
   );
 }

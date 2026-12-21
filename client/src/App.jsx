@@ -31,8 +31,9 @@ export default function App() {
       onDateChange={setDate}
       onReset={resetData}
     >
-      <div className={`mb-4 text-xs ${health?.ok ? 'text-emerald-600' : 'text-slate-500'}`}>
-        ● Offline-ready · data saved in this browser (localStorage)
+      <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/90 px-3.5 py-2 text-sm font-medium text-emerald-700 shadow-sm">
+        <span className={`h-2.5 w-2.5 rounded-full ${health?.ok ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+        Offline-ready · data saved in this browser
       </div>
       {view === 'dashboard' && <Dashboard date={date} onNavigate={setView} />}
       {view === 'teachers' && <Teachers />}

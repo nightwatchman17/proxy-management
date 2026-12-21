@@ -52,7 +52,7 @@ export default function Teachers() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -60,11 +60,17 @@ export default function Teachers() {
         </div>
         <button className="btn-primary" onClick={openNew}><Plus size={16} /> Add teacher</button>
       </div>
-      {err && <div className="rounded-lg bg-red-50 text-red-700 px-4 py-3 text-sm">{err}</div>}
+      {err && <div className="alert-error">{err}</div>}
 
       <div className="card overflow-hidden">
+        <div className="card-header">
+          <div>
+            <h2 className="section-title">Teacher directory</h2>
+            <p className="muted mt-1">{filtered.length} teacher{filtered.length === 1 ? '' : 's'} shown</p>
+          </div>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="data-table">
             <thead><tr>
               <th className="table-th">Name</th><th className="table-th">Subjects</th><th className="table-th">Status</th><th className="table-th">Contact</th><th className="table-th text-right">Actions</th>
             </tr></thead>
@@ -78,14 +84,14 @@ export default function Teachers() {
                     </div>
                   </td>
                   <td className="table-td"><span className={`badge ${t.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t.active ? 'Active' : 'Inactive'}</span></td>
-                  <td className="table-td text-slate-500 text-xs">{t.email || t.phone || '—'}</td>
+                  <td className="table-td text-slate-500">{t.email || t.phone || '—'}</td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
-                      <button className="p-2 rounded-md hover:bg-slate-100" title="Edit" onClick={() => openEdit(t)}><Pencil size={15} /></button>
-                      <button className="p-2 rounded-md hover:bg-slate-100" title={t.active ? 'Deactivate' : 'Activate'} onClick={() => toggle(t)}>
-                        {t.active ? <UserX size={15} /> : <UserCheck size={15} />}
+                      <button className="icon-btn" title="Edit" onClick={() => openEdit(t)}><Pencil size={17} /></button>
+                      <button className="icon-btn" title={t.active ? 'Deactivate' : 'Activate'} onClick={() => toggle(t)}>
+                        {t.active ? <UserX size={17} /> : <UserCheck size={17} />}
                       </button>
-                      <button className="p-2 rounded-md hover:bg-red-50 text-red-600" title="Delete" onClick={() => remove(t)}><Trash2 size={15} /></button>
+                      <button className="icon-btn hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => remove(t)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
@@ -105,7 +111,7 @@ export default function Teachers() {
             <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active</label>
-          {err && <div className="rounded-lg bg-red-50 text-red-700 px-3 py-2 text-sm">{err}</div>}
+          {err && <div className="alert-error">{err}</div>}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
             <button className="btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Save'}</button>

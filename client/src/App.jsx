@@ -31,8 +31,8 @@ export default function App() {
       onDateChange={setDate}
       onReset={resetData}
     >
-      <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-medium text-emerald-700 shadow-sm">
-        <span className={`h-2.5 w-2.5 rounded-full ${health?.ok ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+      <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-400/25 bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-200 shadow-glow">
+        <span className={`h-2.5 w-2.5 rounded-full ${health?.ok ? 'bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.9)]' : 'bg-slate-500'}`} />
         Offline-ready · data saved in this browser
       </div>
       {view === 'dashboard' && <Dashboard date={date} onNavigate={setView} />}

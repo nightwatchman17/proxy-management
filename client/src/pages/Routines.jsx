@@ -83,23 +83,23 @@ export default function Routines() {
             </tr></thead>
             <tbody>
               {slots.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="table-td text-slate-600">{r.day}</td>
-                  <td className="table-td"><span className={`badge ${r.version === 'JIDSC' ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>{r.version}</span></td>
+                <tr key={r.id} className="hover:bg-white/5">
+                  <td className="table-td text-slate-400">{r.day}</td>
+                  <td className="table-td"><span className={`badge ${r.version === 'JIDSC' ? 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/20' : 'bg-violet-500/15 text-violet-300 ring-1 ring-inset ring-violet-400/20'}`}>{r.version}</span></td>
                   <td className="table-td font-medium">{tmap.get(r.teacherId)?.name || r.teacherName || r.teacherId}</td>
                   <td className="table-td">{r.className}</td>
                   <td className="table-td">{r.subject}</td>
-                  <td className="table-td text-slate-500">{r.periodLabel || '—'}</td>
+                  <td className="table-td text-slate-400">{r.periodLabel || '—'}</td>
                   <td className="table-td font-mono text-sm">{r.startTime}–{r.endTime}</td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
                       <button className="icon-btn" title="Edit" onClick={() => openEdit(r)}><Pencil size={17} /></button>
-                      <button className="icon-btn hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
+                      <button className="icon-btn hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-400" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {slots.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-8">No routine slots match these filters.</td></tr>}
+              {slots.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-400 py-8">No routine slots match these filters.</td></tr>}
             </tbody>
           </table>
         </div>

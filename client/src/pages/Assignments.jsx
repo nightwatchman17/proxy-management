@@ -145,7 +145,7 @@ export default function Assignments({ date }) {
       <section className="card p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="text-lg font-semibold text-slate-900">Proxy plan for {date}</div>
+            <div className="text-lg font-semibold text-slate-100">Proxy plan for {date}</div>
             <div className="muted mt-1">
               {absentIds.size} absent teacher(s) · {saved.length} saved assignment(s)
             </div>
@@ -183,32 +183,32 @@ export default function Assignments({ date }) {
               {groupedRows.map((r) => (
                 <React.Fragment key={r.id}>
                 {r.groupStart && (
-                  <tr className="bg-slate-100/80">
-                    <td colSpan={8} className="border-b border-slate-200 px-5 py-3">
-                      <span className="inline-flex items-center gap-2 text-base font-semibold text-slate-700">
+                  <tr className="bg-white/[0.04]">
+                    <td colSpan={8} className="border-b border-white/10 px-5 py-3">
+                      <span className="inline-flex items-center gap-2 text-base font-semibold text-slate-300">
                         <span className="h-2 w-2 rounded-full bg-brand-500" />
                         {r.absentTeacherName}
-                        <span className="text-sm font-medium text-slate-500">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
+                        <span className="text-sm font-medium text-slate-400">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
                       </span>
                     </td>
                   </tr>
                 )}
                 <tr className="hover:bg-brand-50/70">
-                  <td className="table-td font-medium text-slate-900">
+                  <td className="table-td font-medium text-slate-100">
                     {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-400">↳</span>}
                   </td>
-                  <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-sm text-slate-500">{r.version}</div></td>
+                  <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-sm text-slate-400">{r.version}</div></td>
                   <td className="table-td">{r.subject}</td>
-                  <td className="table-td"><div className="text-sm text-slate-600">{r.periodLabel || '—'}</div><div className="font-mono text-sm text-slate-500">{r.startTime}–{r.endTime}</div></td>
+                  <td className="table-td"><div className="text-sm text-slate-400">{r.periodLabel || '—'}</div><div className="font-mono text-sm text-slate-400">{r.startTime}–{r.endTime}</div></td>
                   <td className="table-td">
-                    {r.proxyTeacherName ? <span className="font-medium text-slate-900">{r.proxyTeacherName}</span> : <span className="text-slate-400">—</span>}
-                    {r.note && <div className="mt-1 text-sm text-amber-600">{r.note}</div>}
+                    {r.proxyTeacherName ? <span className="font-medium text-slate-100">{r.proxyTeacherName}</span> : <span className="text-slate-400">—</span>}
+                    {r.note && <div className="mt-1 text-sm text-amber-400">{r.note}</div>}
                   </td>
                   <td className="table-td">{r.proxyTeacherId ? (workloads.get(r.proxyTeacherId) ?? '—') : '—'}</td>
                   <td className="table-td"><StatusBadge status={r.status} /></td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
-                      <button className="icon-btn hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600" title="Approve" onClick={() => approve(r)}><CheckCircle2 size={17} /></button>
+                      <button className="icon-btn hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-brand-300" title="Approve" onClick={() => approve(r)}><CheckCircle2 size={17} /></button>
                       <button className="icon-btn" title="Edit override" onClick={() => openEdit(r)}><Pencil size={17} /></button>
                       <button className="icon-btn" title="Regenerate" onClick={() => regenerateRow(r)}><RefreshCw size={17} /></button>
                     </div>
@@ -216,7 +216,7 @@ export default function Assignments({ date }) {
                 </tr>
                 </React.Fragment>
               ))}
-              {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-10">
+              {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-400 py-10">
                 No assignments yet. Mark absences, then click <strong>Generate for all absences</strong>.
               </td></tr>}
             </tbody>
@@ -226,7 +226,7 @@ export default function Assignments({ date }) {
 
       <Modal open={!!editing} title="Manual override" onClose={() => setEditing(null)}>
         <form onSubmit={saveEdit} className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-base">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-base">
             <div><strong>{editing?.absentTeacherName}</strong> → {editing?.className} · {editing?.subject}</div>
             <div className="muted mt-1">{editing?.startTime}–{editing?.endTime} ({editing?.periodLabel})</div>
           </div>

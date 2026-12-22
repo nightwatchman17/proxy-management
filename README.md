@@ -1,33 +1,24 @@
-# Smart Teacher Proxy Management System
+# Proxy Manager
 
-Local-first proxy/substitution manager for JIDSC and NDMSC. No backend, database, API keys or internet connection required.
+A local-first teacher substitution planner for JIDSC and NDMSC. Runs entirely in the browser with no backend or external services.
 
-**Live app:** https://nightwatchman17.github.io/proxy-management/
+**Live:** https://nightwatchman17.github.io/proxy-management/
 
-## Run
+## Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-Other scripts: `npm test` · `npm run build` · `npm run preview` · `npm run import:excel`
+## Scripts
 
-## Storage
+- `npm test` — run scheduling rule tests
+- `npm run build` — create production build
+- `npm run import:excel` — regenerate seed data from `Teachers list.xlsx`
 
-All data is saved in the browser's `localStorage` (`smart-proxy-manager:v1`) and seeded from `Teachers list.xlsx`. Use **Reset** in the header to restore the seed. Clearing site data removes local changes.
+## Notes
 
-## Proxy rules
-
-Hard constraints:
-- Absent or inactive teachers are never assigned.
-- Max **5** classes per teacher per day (regular + proxy).
-- No overlapping actual time intervals (period labels are display-only).
-- **One proxy per class per date** — a class is covered once, then skipped.
-- No eligible candidate → `UNASSIGNED`.
-
-Soft priorities: same subject → lower workload → fewer proxies that day → deterministic name/id tie-break.
-
-## Deploy
-
-Push to `main`. The GitHub Actions workflow runs tests, builds `client/dist/` and deploys to GitHub Pages.
+- Data is stored in browser `localStorage` (`smart-proxy-manager:v1`).
+- Use **Reset** in the app to restore the bundled seed data.
+- Deploys to GitHub Pages from `main` via GitHub Actions.

@@ -76,27 +76,27 @@ export default function Teachers() {
             </tr></thead>
             <tbody>
               {filtered.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50">
-                  <td className="table-td font-medium text-slate-900">{t.name}</td>
+                <tr key={t.id} className="hover:bg-white/5">
+                  <td className="table-td font-medium text-slate-100">{t.name}</td>
                   <td className="table-td">
                     <div className="flex flex-wrap gap-1">
-                      {(t.subjects || []).map((s) => <span key={s} className="badge bg-slate-100 text-slate-600">{s}</span>)}
+                      {(t.subjects || []).map((s) => <span key={s} className="badge bg-white/[0.06] text-slate-400">{s}</span>)}
                     </div>
                   </td>
-                  <td className="table-td"><span className={`badge ${t.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{t.active ? 'Active' : 'Inactive'}</span></td>
-                  <td className="table-td text-slate-500">{t.email || t.phone || '—'}</td>
+                  <td className="table-td"><span className={`badge ${t.active ? 'bg-emerald-50 text-emerald-700' : 'bg-white/[0.06] text-slate-400'}`}>{t.active ? 'Active' : 'Inactive'}</span></td>
+                  <td className="table-td text-slate-400">{t.email || t.phone || '—'}</td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
                       <button className="icon-btn" title="Edit" onClick={() => openEdit(t)}><Pencil size={17} /></button>
                       <button className="icon-btn" title={t.active ? 'Deactivate' : 'Activate'} onClick={() => toggle(t)}>
                         {t.active ? <UserX size={17} /> : <UserCheck size={17} />}
                       </button>
-                      <button className="icon-btn hover:border-red-200 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => remove(t)}><Trash2 size={17} /></button>
+                      <button className="icon-btn hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-400" title="Delete" onClick={() => remove(t)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && <tr><td colSpan="5" className="table-td text-center text-slate-500 py-8">No teachers found.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan="5" className="table-td text-center text-slate-400 py-8">No teachers found.</td></tr>}
             </tbody>
           </table>
         </div>

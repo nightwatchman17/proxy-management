@@ -25,7 +25,7 @@ export default function History({ date }) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-slate-500">Filter date</label>
+            <label className="text-sm font-medium text-slate-400">Filter date</label>
             <input type="date" className="input w-auto min-w-[11rem]" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
         </div>
@@ -49,17 +49,17 @@ export default function History({ date }) {
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>
-                  <td className="table-td text-slate-600">{a.date}</td>
-                  <td className="table-td font-medium text-slate-900">{a.absentTeacherName}</td>
+                  <td className="table-td text-slate-400">{a.date}</td>
+                  <td className="table-td font-medium text-slate-100">{a.absentTeacherName}</td>
                   <td className="table-td">{a.className}</td>
                   <td className="table-td">{a.subject}</td>
                   <td className="table-td font-mono text-sm">{a.startTime}–{a.endTime}</td>
                   <td className="table-td">{a.proxyTeacherName || '—'}</td>
                   <td className="table-td"><StatusBadge status={a.status} /></td>
-                  <td className="table-td text-slate-500">{a.updatedAt ? new Date(a.updatedAt).toLocaleString() : '—'}</td>
+                  <td className="table-td text-slate-400">{a.updatedAt ? new Date(a.updatedAt).toLocaleString() : '—'}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan="8" className="table-td py-10 text-center text-slate-500">No saved assignments for this date.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan="8" className="table-td py-10 text-center text-slate-400">No saved assignments for this date.</td></tr>}
             </tbody>
           </table>
         </div>

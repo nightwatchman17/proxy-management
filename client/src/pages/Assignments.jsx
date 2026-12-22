@@ -173,7 +173,7 @@ export default function Assignments({ date }) {
           <span className="pill">{rows.length} row{rows.length === 1 ? '' : 's'}</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="data-table min-w-[1100px]">
+          <table className="data-table min-w-[980px]">
             <thead><tr>
               <th className="table-th">Absent teacher</th><th className="table-th">Class</th><th className="table-th">Subject</th>
               <th className="table-th">Period & time</th><th className="table-th">Assigned proxy</th><th className="table-th">Proxy workload</th>
@@ -183,17 +183,17 @@ export default function Assignments({ date }) {
               {groupedRows.map((r) => (
                 <React.Fragment key={r.id}>
                 {r.groupStart && (
-                  <tr className="bg-white/[0.04]">
-                    <td colSpan={8} className="border-b border-white/10 px-5 py-3">
-                      <span className="inline-flex items-center gap-2 text-base font-semibold text-slate-300">
-                        <span className="h-2 w-2 rounded-full bg-brand-500" />
+                  <tr className="bg-[#182b36]">
+                    <td colSpan={8} className="border border-white/10 px-3 py-2">
+                      <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-slate-200">
+                        <span className="h-2 w-2 rounded-full bg-brand-400" />
                         {r.absentTeacherName}
                         <span className="text-sm font-medium text-slate-400">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
                       </span>
                     </td>
                   </tr>
                 )}
-                <tr className="hover:bg-brand-50/70">
+                <tr className="hover:bg-white/[0.04]">
                   <td className="table-td font-medium text-slate-100">
                     {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-400">↳</span>}
                   </td>

@@ -77,15 +77,15 @@
   }
 
   .btn-primary {
-    @apply btn bg-gradient-to-r from-brand-600 to-brand-500 text-white shadow-glow hover:from-brand-500 hover:to-brand-400 focus:ring-brand-400;
+    @apply btn border border-[#2a3f66] bg-[#1e3258] text-white shadow-sm hover:bg-[#27406d] hover:border-[#355284] focus:ring-[#4a6fa5];
   }
 
   .btn-secondary {
-    @apply btn border border-white/15 bg-white/5 text-slate-200 shadow-sm hover:border-brand-400/40 hover:bg-white/10 hover:text-white focus:ring-brand-400;
+    @apply btn border border-white/15 bg-[#18242a] text-slate-100 shadow-sm hover:bg-[#22323a] hover:border-white/25 focus:ring-slate-400;
   }
 
   .btn-danger {
-    @apply btn bg-red-600/90 text-white shadow-sm hover:bg-red-500 focus:ring-red-400;
+    @apply btn border border-red-800/60 bg-[#7a1f2b] text-white shadow-sm hover:bg-[#8f2633] focus:ring-red-400;
   }
 
   .input {
@@ -97,15 +97,15 @@
   }
 
   .table-th {
-    @apply whitespace-nowrap border-b border-white/10 bg-[#121e1b] px-5 py-4 text-left text-[15px] font-semibold tracking-wide text-slate-400;
+    @apply whitespace-nowrap border border-white/10 bg-[#121e1b] px-3 py-2.5 text-left text-[14px] font-semibold tracking-wide text-slate-300;
   }
 
   .table-td {
-    @apply border-b border-white/[0.06] px-5 py-4 align-middle text-base text-slate-300;
+    @apply border border-white/[0.08] px-3 py-2 align-middle text-[15px] text-slate-300;
   }
 
   .data-table {
-    @apply w-full;
+    @apply w-full border-collapse border border-white/10;
   }
 
   .data-table tbody tr {
@@ -125,7 +125,7 @@
   }
 
   .icon-btn {
-    @apply inline-flex h-11 w-11 items-center justify-center rounded-xl border border-transparent text-slate-400 transition hover:border-white/10 hover:bg-white/5 hover:text-white;
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-white/10 hover:bg-white/5 hover:text-white;
   }
 
   .alert-error {

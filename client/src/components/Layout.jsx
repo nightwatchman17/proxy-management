@@ -44,11 +44,11 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
                 onClick={() => onNavigate(item.id)}
                 className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-base font-medium transition-all duration-150 ${
                   isActive
-                    ? 'bg-gradient-to-r from-brand-600 to-brand-700 text-white shadow-glow ring-1 ring-brand-400/30'
+                    ? 'bg-[#1a3557] text-white shadow-sm ring-1 ring-[#3a5f8f]/50'
                     : 'text-slate-300 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                <Icon size={19} className={isActive ? 'text-brand-200' : 'text-slate-400'} />
+                <Icon size={19} className={isActive ? 'text-sky-200' : 'text-slate-400'} />
                 {item.label}
               </button>
             );

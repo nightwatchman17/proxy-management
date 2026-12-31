@@ -1,7 +1,83 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Helper: all fields must be present and typed correctly for each collection.
+    function isTeacher(doc) {
+      return doc.name is string &&
+             (doc.subjects == null || doc.subjects is list) &&
+             (doc.active == null || doc.active is bool) &&
+             (doc.phone == null || doc.phone is string) &&
+             (doc.email == null || doc.email is string) &&
+             (doc.position == null || doc.position is string) &&
+             (doc.maxDailyClasses == null || doc.maxDailyClasses is number);
+    }
+
+    function isRoutine(doc) {
+      return doc.teacherId is string &&
+             doc.day is string &&
+             doc.version is string &&
+             doc.className is string &&
+             (doc.section == null || doc.section is string) &&
+             doc.subject is string &&
+             (doc.periodLabel == null || doc.periodLabel is string) &&
+             doc.startTime is string &&
+             doc.endTime is string &&
+             (doc.room == null || doc.room is string);
+    }
+
+    function isAbsence(doc) {
+      return doc.date is string &&
+             doc.teacherId is string &&
+             (doc.reason == null || doc.reason is string) &&
+             doc.createdAt is string;
+    }
+
+    function isAssignment(doc) {
+      return doc.date is string &&
+             doc.routineSlotId is string &&
+             doc.absentTeacherId is string &&
+             doc.absentTeacherName is string &&
+             doc.className is string &&
+             (doc.section == null || doc.section is string) &&
+             doc.subject is string &&
+             (doc.periodLabel == null || doc.periodLabel is string) &&
+             doc.startTime is string &&
+             doc.endTime is string &&
+             (doc.version == null || doc.version is string) &&
+             (doc.proxyTeacherId == null || doc.proxyTeacherId is string) &&
+             (doc.proxyTeacherName == null || doc.proxyTeacherName is string) &&
+             (doc.status in ['ASSIGNED', 'UNASSIGNED', 'APPROVED', 'CANCELLED']) &&
+             (doc.note == null || doc.note is string) &&
+             (doc.generatedAt == null || doc.generatedAt is string) &&
+             doc.updatedAt is string;
+    }
+
+    function isSettings(doc) {
+      return (doc.maxDailyClasses == null || doc.maxDailyClasses is number) &&
+             (doc.classDedupeMigrated == null || doc.classDedupeMigrated is bool);
+    }
+
+    // No auth is used by this app, so read/write is open to all clients.
+    // Restrict by document shape only. Add `request.auth != null` checks
+    // before deploying to a public-facing production instance.
+    match /teachers/{teacherId} {
+      allow read, write: if isTeacher(resource.data) || isTeacher(request.resource.data);
+    }
+    match /routines/{routineId} {
+      allow read, write: if isRoutine(resource.data) || isRoutine(request.resource.data);
+    }
+    match /absences/{absenceId} {
+      allow read, write: if isAbsence(resource.data) || isAbsence(request.resource.data);
+    }
+    match /assignments/{assignmentId} {
+      allow read, write: if isAssignment(resource.data) || isAssignment(request.resource.data);
+    }
+    match /settings/{settingsId} {
+      allow read, write: if isSettings(resource.data) || isSettings(request.resource.data);
+    }
+
+    // Block everything else.
     match /{document=**} {
       allow read, write: if false;
     }

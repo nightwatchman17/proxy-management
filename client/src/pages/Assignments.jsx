@@ -5,8 +5,8 @@ import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
 export default function Assignments({ date }) {
-  const [rows, setRows] = useState([]);       // working rows (plan or saved)
-  const [saved, setSaved] = useState([]);     // persisted rows
+  const [rows, setRows] = useState([]);
+  const [saved, setSaved] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [absences, setAbsences] = useState([]);
   const [workloads, setWorkloads] = useState(new Map());
@@ -35,7 +35,6 @@ export default function Assignments({ date }) {
 
   const absentIds = useMemo(() => new Set(absences.map((a) => a.teacherId)), [absences]);
 
-  // Keep every absent teacher's proxies together, then order each group by time.
   const groupedRows = useMemo(() => {
     const ordered = [...rows].sort((a, b) =>
       String(a.absentTeacherName || '').localeCompare(String(b.absentTeacherName || '')) ||
@@ -183,32 +182,32 @@ export default function Assignments({ date }) {
               {groupedRows.map((r) => (
                 <React.Fragment key={r.id}>
                 {r.groupStart && (
-                  <tr className="bg-[#182b36]">
-                    <td colSpan={8} className="border border-white/10 px-3 py-2">
-                      <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-slate-200">
-                        <span className="h-2 w-2 rounded-full bg-brand-400" />
+                  <tr className="bg-slate-800/30">
+                    <td colSpan={8} className="border border-slate-800 px-3 py-2">
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
+                        <span className="h-2 w-2 rounded-full bg-blue-500" />
                         {r.absentTeacherName}
-                        <span className="text-sm font-medium text-slate-400">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
+                        <span className="text-xs font-medium text-slate-500">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
                       </span>
                     </td>
                   </tr>
                 )}
-                <tr className="hover:bg-white/[0.04]">
-                  <td className="table-td font-medium text-slate-100">
-                    {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-400">↳</span>}
+                <tr>
+                  <td className="table-td font-medium text-slate-200">
+                    {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-500">↳</span>}
                   </td>
-                  <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-sm text-slate-400">{r.version}</div></td>
+                  <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-xs text-slate-500">{r.version}</div></td>
                   <td className="table-td">{r.subject}</td>
-                  <td className="table-td"><div className="text-sm text-slate-400">{r.periodLabel || '—'}</div><div className="font-mono text-sm text-slate-400">{r.startTime}–{r.endTime}</div></td>
+                  <td className="table-td"><div className="text-xs text-slate-500">{r.periodLabel || '—'}</div><div className="font-mono text-xs text-slate-500">{r.startTime}–{r.endTime}</div></td>
                   <td className="table-td">
-                    {r.proxyTeacherName ? <span className="font-medium text-slate-100">{r.proxyTeacherName}</span> : <span className="text-slate-400">—</span>}
-                    {r.note && <div className="mt-1 text-sm text-amber-400">{r.note}</div>}
+                    {r.proxyTeacherName ? <span className="font-medium text-slate-100">{r.proxyTeacherName}</span> : <span className="text-slate-500">—</span>}
+                    {r.note && <div className="mt-1 text-xs text-amber-400">{r.note}</div>}
                   </td>
                   <td className="table-td">{r.proxyTeacherId ? (workloads.get(r.proxyTeacherId) ?? '—') : '—'}</td>
                   <td className="table-td"><StatusBadge status={r.status} /></td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
-                      <button className="icon-btn hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-brand-300" title="Approve" onClick={() => approve(r)}><CheckCircle2 size={17} /></button>
+                      <button className="icon-btn" title="Approve" onClick={() => approve(r)}><CheckCircle2 size={17} /></button>
                       <button className="icon-btn" title="Edit override" onClick={() => openEdit(r)}><Pencil size={17} /></button>
                       <button className="icon-btn" title="Regenerate" onClick={() => regenerateRow(r)}><RefreshCw size={17} /></button>
                     </div>
@@ -216,7 +215,7 @@ export default function Assignments({ date }) {
                 </tr>
                 </React.Fragment>
               ))}
-              {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-400 py-10">
+              {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-10">
                 No assignments yet. Mark absences, then click <strong>Generate for all absences</strong>.
               </td></tr>}
             </tbody>
@@ -226,7 +225,7 @@ export default function Assignments({ date }) {
 
       <Modal open={!!editing} title="Manual override" onClose={() => setEditing(null)}>
         <form onSubmit={saveEdit} className="space-y-4">
-          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-base">
+          <div className="rounded-lg border border-slate-800 bg-slate-800/30 p-4 text-base">
             <div><strong>{editing?.absentTeacherName}</strong> → {editing?.className} · {editing?.subject}</div>
             <div className="muted mt-1">{editing?.startTime}–{editing?.endTime} ({editing?.periodLabel})</div>
           </div>

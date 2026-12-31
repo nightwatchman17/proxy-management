@@ -17,21 +17,19 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
   const activeLabel = NAV.find((n) => n.id === active)?.label || 'Dashboard';
 
   return (
-    <div className="min-h-screen text-slate-100 lg:flex">
-      <aside className="relative flex w-full shrink-0 flex-col overflow-hidden border-r border-brand-400/10 bg-gradient-to-b from-[#0a1a16] via-[#0d211c] to-[#081412] text-slate-200 shadow-panel lg:min-h-screen lg:w-72">
-        <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 right-0 h-56 w-56 rounded-full bg-brand-400/10 blur-3xl" />
-        <div className="relative flex items-center gap-3 border-b border-brand-400/15 px-6 py-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-glow ring-1 ring-brand-300/30">
-            <School size={22} className="text-white" />
+    <div className="min-h-screen text-slate-200 lg:flex">
+      <aside className="relative flex w-full shrink-0 flex-col overflow-hidden border-r border-slate-800 bg-slate-900 text-slate-300 lg:min-h-screen lg:w-72">
+        <div className="relative flex items-center gap-3 border-b border-slate-800/50 px-6 py-6">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600/10">
+            <School size={20} className="text-blue-400" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-lg font-semibold leading-tight text-white">Proxy Manager</div>
-            <div className="mt-0.5 text-sm text-brand-300/70">JIDSC · NDMSC</div>
+            <div className="mt-0.5 text-xs text-slate-500">JIDSC · NDMSC</div>
           </div>
         </div>
 
-        <div className="relative px-6 pb-2 pt-6 text-sm font-semibold uppercase tracking-[0.18em] text-brand-400/60">
+        <div className="relative px-6 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Workspace
         </div>
         <nav className="relative flex gap-1 overflow-x-auto px-3 pb-4 lg:flex-col">
@@ -42,42 +40,38 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
               <button
                 key={item.id}
                 onClick={() => onNavigate(item.id)}
-                className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-base font-medium transition-all duration-150 ${
+                className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-[#1a3557] text-white shadow-sm ring-1 ring-[#3a5f8f]/50'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                    ? 'bg-blue-600/10 text-white border border-blue-500/20'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <Icon size={19} className={isActive ? 'text-sky-200' : 'text-slate-400'} />
+                <Icon size={18} className={isActive ? 'text-blue-400' : 'text-slate-500'} />
                 {item.label}
               </button>
             );
           })}
         </nav>
 
-        <div className="relative mt-auto hidden items-center gap-2 border-t border-brand-400/10 px-6 py-5 text-sm text-slate-400 lg:flex">
-          <span className="h-2 w-2 rounded-full bg-brand-400 shadow-[0_0_10px_rgba(52,211,163,0.8)]" />
-          Local-first · no server required
+        <div className="relative mt-auto hidden items-center gap-2 border-t border-slate-800/50 px-6 py-5 text-xs text-slate-500 lg:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+          Local-first · no server
         </div>
       </aside>
 
       <main className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-brand-400/15 bg-[#0c1a17]/90 px-6 py-5 shadow-lg shadow-black/20 backdrop-blur-md lg:px-8">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/40 to-transparent" />
+        <header className="sticky top-0 z-30 border-b border-slate-800/50 bg-slate-900/90 px-6 py-4 backdrop-blur-sm lg:px-8">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex items-center gap-4">
-              <div className="hidden h-12 w-1.5 rounded-full bg-gradient-to-b from-brand-400 to-brand-700 shadow-[0_0_18px_rgba(52,211,163,0.45)] sm:block" />
+              <div className="hidden h-11 w-1 bg-blue-600 sm:block" />
               <div>
-                <h1 className="text-2xl font-semibold text-white">{activeLabel}</h1>
-                <p className="mt-1 text-sm text-slate-400">Smart Teacher Proxy Management System</p>
+                <h1 className="text-xl font-semibold text-white">{activeLabel}</h1>
+                <p className="mt-1 text-xs text-slate-500">Teacher Proxy Management System</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="pill-dark hidden sm:inline-flex">
-                <span className="h-2 w-2 rounded-full bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.9)]" /> Local data
-              </span>
-              <label className="text-sm font-medium text-slate-400">Selected date</label>
+              <label className="text-xs font-medium text-slate-500">Selected date</label>
               <input
                 type="date"
                 className="input w-auto min-w-[11rem]"

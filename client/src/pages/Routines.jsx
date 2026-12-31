@@ -56,7 +56,7 @@ export default function Routines() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="flex items-center gap-2">
-          <Filter size={16} className="text-slate-400" />
+          <Filter size={16} className="text-slate-500" />
           <select className="input w-auto" value={filters.day} onChange={(e) => setFilters({ ...filters, day: e.target.value })}>
             <option value="">All days</option>{DAYS.map((d) => <option key={d}>{d}</option>)}
           </select>
@@ -83,9 +83,9 @@ export default function Routines() {
             </tr></thead>
             <tbody>
               {slots.map((r) => (
-                <tr key={r.id} className="hover:bg-white/5">
+                <tr key={r.id}>
                   <td className="table-td text-slate-400">{r.day}</td>
-                  <td className="table-td"><span className={`badge ${r.version === 'JIDSC' ? 'bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/20' : 'bg-violet-500/15 text-violet-300 ring-1 ring-inset ring-violet-400/20'}`}>{r.version}</span></td>
+                  <td className="table-td"><span className={`badge ${r.version === 'JIDSC' ? 'bg-blue-900/20 text-blue-400 ring-1 ring-inset ring-blue-700/30' : 'bg-violet-900/20 text-violet-400 ring-1 ring-inset ring-violet-700/30'}`}>{r.version}</span></td>
                   <td className="table-td font-medium">{tmap.get(r.teacherId)?.name || r.teacherName || r.teacherId}</td>
                   <td className="table-td">{r.className}</td>
                   <td className="table-td">{r.subject}</td>
@@ -94,12 +94,12 @@ export default function Routines() {
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
                       <button className="icon-btn" title="Edit" onClick={() => openEdit(r)}><Pencil size={17} /></button>
-                      <button className="icon-btn hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-400" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
+                      <button className="icon-btn hover:border-red-900/50 hover:bg-red-900/10 hover:text-red-400" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {slots.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-400 py-8">No routine slots match these filters.</td></tr>}
+              {slots.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-8">No routine slots match these filters.</td></tr>}
             </tbody>
           </table>
         </div>

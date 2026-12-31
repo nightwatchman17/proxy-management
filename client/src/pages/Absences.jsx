@@ -57,16 +57,10 @@ export default function Absences({ date, onDone }) {
               <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
               <input className="input pl-11 sm:w-72" placeholder="Search teacher..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <span className="pill border-amber-400/25 bg-amber-500/10 text-amber-300">
+            <span className="pill border-amber-900/30 bg-amber-900/10 text-amber-400">
               {selected.size} selected
             </span>
           </div>
-        </div>
-        <div className="px-6 py-4 text-sm text-slate-400">
-          <span className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.8)]" />
-            Selected teachers will be marked absent for proxy generation.
-          </span>
         </div>
       </section>
 
@@ -79,26 +73,28 @@ export default function Absences({ date, onDone }) {
             <button
               key={t.id}
               onClick={() => toggle(t.id)}
-              className={`group relative rounded-2xl border p-5 text-left transition-all duration-150 hover:-translate-y-0.5 ${
+              className={`group relative rounded-lg border p-4 text-left transition-colors ${
                 on
-                  ? 'border-red-400/40 bg-red-500/10 shadow-[0_0_0_1px_rgba(248,113,113,0.15),0_12px_30px_-12px_rgba(248,113,113,0.35)]'
-                  : 'border-white/10 bg-[#162321] shadow-sm hover:border-brand-400/35 hover:bg-[#192a27] hover:shadow-glow'
+                  ? 'border-amber-600/50 bg-amber-900/10'
+                  : 'border-slate-800 bg-slate-900/50 hover:border-slate-600 hover:bg-slate-800/50'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold ${on ? 'bg-red-500/20 text-red-300 ring-1 ring-red-400/30' : 'bg-brand-500/15 text-brand-300 ring-1 ring-brand-400/20'}`}>
+                <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-semibold ${
+                  on ? 'bg-amber-600/20 text-amber-400 border border-amber-600/30' : 'bg-blue-600/10 text-blue-400 border border-blue-600/20'
+                }`}>
                   {t.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
                 </div>
                 {on && (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-[0_0_10px_rgba(248,113,113,0.5)]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-600 text-white">
                     <Check size={14} />
                   </span>
                 )}
               </div>
-              <div className="mt-4 truncate text-base font-semibold text-slate-100">{t.name}</div>
+              <div className="mt-3 truncate text-base font-semibold text-slate-100">{t.name}</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {(t.subjects || []).slice(0, 2).map((s) => (
-                  <span key={s} className="badge bg-white/5 text-slate-400 ring-1 ring-inset ring-white/10">{s}</span>
+                  <span key={s} className="badge bg-slate-800 text-slate-400 ring-1 ring-inset ring-slate-700">{s}</span>
                 ))}
               </div>
             </button>

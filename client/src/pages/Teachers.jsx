@@ -55,7 +55,7 @@ export default function Teachers() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative w-full sm:w-80">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input className="input pl-9" placeholder="Search name or subject..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <button className="btn-primary" onClick={openNew}><Plus size={16} /> Add teacher</button>
@@ -76,14 +76,14 @@ export default function Teachers() {
             </tr></thead>
             <tbody>
               {filtered.map((t) => (
-                <tr key={t.id} className="hover:bg-white/5">
-                  <td className="table-td font-medium text-slate-100">{t.name}</td>
+                <tr key={t.id}>
+                  <td className="table-td font-medium text-slate-200">{t.name}</td>
                   <td className="table-td">
                     <div className="flex flex-wrap gap-1">
-                      {(t.subjects || []).map((s) => <span key={s} className="badge bg-white/[0.06] text-slate-400">{s}</span>)}
+                      {(t.subjects || []).map((s) => <span key={s} className="badge bg-slate-800 text-slate-400">{s}</span>)}
                     </div>
                   </td>
-                  <td className="table-td"><span className={`badge ${t.active ? 'bg-emerald-50 text-emerald-700' : 'bg-white/[0.06] text-slate-400'}`}>{t.active ? 'Active' : 'Inactive'}</span></td>
+                  <td className="table-td"><span className={`badge ${t.active ? 'bg-emerald-900/20 text-emerald-400 ring-1 ring-inset ring-emerald-700/30' : 'bg-slate-800 text-slate-400'}`}>{t.active ? 'Active' : 'Inactive'}</span></td>
                   <td className="table-td text-slate-400">{t.email || t.phone || '—'}</td>
                   <td className="table-td">
                     <div className="flex justify-end gap-1">
@@ -91,12 +91,12 @@ export default function Teachers() {
                       <button className="icon-btn" title={t.active ? 'Deactivate' : 'Activate'} onClick={() => toggle(t)}>
                         {t.active ? <UserX size={17} /> : <UserCheck size={17} />}
                       </button>
-                      <button className="icon-btn hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-400" title="Delete" onClick={() => remove(t)}><Trash2 size={17} /></button>
+                      <button className="icon-btn hover:border-red-900/50 hover:bg-red-900/10 hover:text-red-400" title="Delete" onClick={() => remove(t)}><Trash2 size={17} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && <tr><td colSpan="5" className="table-td text-center text-slate-400 py-8">No teachers found.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan="5" className="table-td text-center text-slate-500 py-8">No teachers found.</td></tr>}
             </tbody>
           </table>
         </div>

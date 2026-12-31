@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -10,7 +11,6 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Firebase is considered configured when the three required identifiers are present.
 const configured =
   Boolean(firebaseConfig.apiKey) &&
   Boolean(firebaseConfig.projectId) &&
@@ -18,28 +18,27 @@ const configured =
 
 let app;
 let db;
+let auth = null;
 
 if (configured) {
   try {
     app = initializeApp(firebaseConfig);
     db = getFirestore(app);
-    console.log('[Firebase] Initialized Firestore for project:', firebaseConfig.projectId);
+    auth = getAuth(app);
+    console.log('[Firebase] Initialized Firestore + Auth for project:', firebaseConfig.projectId);
   } catch (err) {
     console.error('[Firebase] Failed to initialize:', err.message);
     app = null;
     db = null;
+    auth = null;
   }
 } else {
   console.log('[Firebase] Not configured — falling back to localStorage.');
-  console.log('[Firebase] Env present:', {
-    apiKey: Boolean(firebaseConfig.apiKey),
-    projectId: Boolean(firebaseConfig.projectId),
-    appId: Boolean(firebaseConfig.appId),
-  });
   app = null;
   db = null;
+  auth = null;
 }
 
-export { db, firebaseConfig };
+export { db, auth, firebaseConfig };
 export const isFirebaseConfigured = () => configured && db !== null;
 export default app;

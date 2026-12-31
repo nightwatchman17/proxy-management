@@ -13,6 +13,7 @@ import {
   Cloud,
   HardDrive,
   GraduationCap,
+  LogOut,
 } from 'lucide-react';
 import { todayLocalISO, DAY_FROM_DATE } from '../utils/format.js';
 
@@ -31,6 +32,7 @@ export default function Layout({
   date,
   onDateChange,
   onReset,
+  onSignOut,
   health,
   stagedCount = 0,
   children,
@@ -163,6 +165,17 @@ export default function Layout({
             >
               <RotateCcw className="h-4 w-4" />
             </button>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="icon-btn"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {/* Mobile navigation drawer (absolute so header stays exactly h-16) */}

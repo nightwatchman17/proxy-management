@@ -1,25 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Layout from './components/Layout.jsx';
+import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Teachers from './pages/Teachers.jsx';
 import Routines from './pages/Routines.jsx';
 import Absences from './pages/Absences.jsx';
 import Assignments from './pages/Assignments.jsx';
 import History from './pages/History.jsx';
+import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { repository } from './repositories/index.js';
 import { todayLocalISO } from './utils/format.js';
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const { user, loading, signOut } = useAuth();
   const [view, setView] = useState('dashboard');
   const [date, setDate] = useState(() => todayLocalISO());
   const [health, setHealth] = useState(null);
   const [stagedByDate, setStagedByDate] = useState({});
 
   useEffect(() => {
+    if (!user) return;
     repository.health()
       .then(setHealth)
       .catch((e) => setHealth({ ok: false, storageMode: 'localStorage', error: e.message }));
-  }, []);
+  }, [user]);
 
   const resetData = async () => {
     const isFirestore = health?.storageMode === 'firestore';
@@ -36,6 +48,10 @@ export default function App() {
     }
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+  };
+
   const handlePlanGenerated = useCallback((targetDate, plan) => {
     const rows = (plan?.assignments || []).map((r, idx) => ({
       ...r,
@@ -47,6 +63,18 @@ export default function App() {
 
   const stagedCount = stagedByDate[date]?.length || 0;
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0f172a]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-blue-500" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Login />;
+  }
+
   return (
     <Layout
       active={view}
@@ -54,6 +82,7 @@ export default function App() {
       date={date}
       onDateChange={setDate}
       onReset={resetData}
+      onSignOut={handleSignOut}
       health={health}
       stagedCount={stagedCount}
     >

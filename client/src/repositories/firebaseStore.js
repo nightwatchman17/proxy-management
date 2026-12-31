@@ -11,7 +11,7 @@ import {
   writeBatch,
   Timestamp,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../firebase.js';
+import { db, isFirebaseConfigured, firebaseConfig } from '../firebase.js';
 import {
   buildTeacherDayLoad,
   validateCandidate,
@@ -609,12 +609,14 @@ export { teachers, routines, absences, assignments, dashboard };
 
 export const repository = {
   health: async () => {
-    if (!isFirebaseConfigured) return { ok: false, storageMode: 'firebase', error: 'Firebase not configured' };
+    if (!isFirebaseConfigured || !db) {
+      return { ok: false, storageMode: 'firestore', error: 'Firebase not configured', projectId: firebaseConfig.projectId };
+    }
     try {
       await getDocs(collection(db, COLLECTIONS.teachers));
-      return { ok: true, storageMode: 'firestore' };
+      return { ok: true, storageMode: 'firestore', projectId: firebaseConfig.projectId };
     } catch (e) {
-      return { ok: false, storageMode: 'firestore', error: e.message };
+      return { ok: false, storageMode: 'firestore', error: e.message, projectId: firebaseConfig.projectId };
     }
   },
   reset: async () => {

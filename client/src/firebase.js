@@ -10,12 +10,11 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const hasValue = (v) => v && !String(v).includes('your-') && !String(v).includes('your-project-id');
-
+// Firebase is considered configured when the three required identifiers are present.
 const configured =
-  hasValue(firebaseConfig.apiKey) &&
-  hasValue(firebaseConfig.projectId) &&
-  hasValue(firebaseConfig.appId);
+  Boolean(firebaseConfig.apiKey) &&
+  Boolean(firebaseConfig.projectId) &&
+  Boolean(firebaseConfig.appId);
 
 let app;
 let db;
@@ -31,11 +30,16 @@ if (configured) {
     db = null;
   }
 } else {
-  console.log('[Firebase] Not configured — falling back to localStorage. Set VITE_FIREBASE_* env vars and restart dev server.');
+  console.log('[Firebase] Not configured — falling back to localStorage.');
+  console.log('[Firebase] Env present:', {
+    apiKey: Boolean(firebaseConfig.apiKey),
+    projectId: Boolean(firebaseConfig.projectId),
+    appId: Boolean(firebaseConfig.appId),
+  });
   app = null;
   db = null;
 }
 
-export { db };
+export { db, firebaseConfig };
 export const isFirebaseConfigured = () => configured && db !== null;
 export default app;

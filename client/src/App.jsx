@@ -14,7 +14,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
 
   useEffect(() => {
-    repository.health().then(setHealth);
+    repository.health().then(setHealth).catch((e) => setHealth({ ok: false, storageMode: 'localStorage', error: e.message }));
   }, []);
 
   const resetData = async () => {
@@ -22,6 +22,10 @@ export default function App() {
     await repository.reset();
     window.location.reload();
   };
+
+  const storageMode = health?.storageMode || 'localStorage';
+  const isFirestore = storageMode === 'firestore';
+  const dotColor = health?.ok ? 'bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.9)]' : 'bg-amber-500';
 
   return (
     <Layout
@@ -31,9 +35,18 @@ export default function App() {
       onDateChange={setDate}
       onReset={resetData}
     >
-      <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-400/25 bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-200 shadow-glow">
-        <span className={`h-2.5 w-2.5 rounded-full ${health?.ok ? 'bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.9)]' : 'bg-slate-500'}`} />
-        Offline-ready · data saved in this browser
+      <div className={`mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-glow ${
+        isFirestore
+          ? 'border-brand-400/25 bg-brand-500/10 text-brand-200'
+          : 'border-slate-700/25 bg-slate-800/50 text-slate-300'
+      }`}>
+        <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
+        {isFirestore
+          ? `Firestore · project ${health?.projectId || 'proxy-management-c33ea'}`
+          : health?.error
+            ? `localStorage · ${health.error}`
+            : 'localStorage · data saved in this browser'
+        }
       </div>
       {view === 'dashboard' && <Dashboard date={date} onNavigate={setView} />}
       {view === 'teachers' && <Teachers />}

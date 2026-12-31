@@ -1,10 +1,14 @@
 /**
  * Storage adapter boundary.
  *
- * The UI imports `repository` from here. Today it is backed by browser localStorage.
- * A future Google Sheets/API adapter can implement the same method names without
- * touching pages, the scheduling engine, or the validation rules.
+ * The UI imports `repository` from here. When Firebase is configured
+ * (VITE_FIREBASE_* env vars set), Firestore is used. Otherwise it falls
+ * back to browser localStorage. A future Google Sheets/API adapter can
+ * implement the same method names without touching pages, the scheduling
+ * engine, or the validation rules.
  */
+import { isFirebaseConfigured } from '../firebase.js';
+import { repository as firebaseRepository } from './firebaseStore.js';
 import { readState, updateState, resetState, clone, uid } from './store.js';
 import { generateProxyPlan } from '../services/proxyEngine.js';
 import {
@@ -509,14 +513,16 @@ const dashboard = {
   },
 };
 
-export const repository = {
-  health: async () => ({ ok: true, storageMode: 'localStorage' }),
-  reset: async () => { resetState(); return { ok: true }; },
-  teachers,
-  routines,
-  absences,
-  assignments,
-  dashboard,
-};
+export const repository = isFirebaseConfigured
+  ? firebaseRepository
+  : {
+    health: async () => ({ ok: true, storageMode: 'localStorage' }),
+    reset: async () => { resetState(); return { ok: true }; },
+    teachers,
+    routines,
+    absences,
+    assignments,
+    dashboard,
+  };
 
 export default repository;

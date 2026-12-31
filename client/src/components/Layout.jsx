@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Users, CalendarDays, UserMinus, ClipboardList, History, School, RotateCcw,
 } from 'lucide-react';
+import { repository } from '../repositories/index.js';
 
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -15,6 +16,11 @@ const NAV = [
 export default function Layout({ active, onNavigate, date, onDateChange, onReset, children }) {
   const today = new Date().toISOString().slice(0, 10);
   const activeLabel = NAV.find((n) => n.id === active)?.label || 'Dashboard';
+  const [storageMode, setStorageMode] = useState('checking…');
+
+  useEffect(() => {
+    repository.health().then((h) => setStorageMode(h.storageMode || 'localStorage')).catch(() => setStorageMode('localStorage'));
+  }, []);
 
   return (
     <div className="min-h-screen text-slate-200 lg:flex">
@@ -55,7 +61,7 @@ export default function Layout({ active, onNavigate, date, onDateChange, onReset
 
         <div className="relative mt-auto hidden items-center gap-2 border-t border-slate-800/50 px-6 py-5 text-xs text-slate-500 lg:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-          Local-first · no server
+          Storage: {storageMode}
         </div>
       </aside>
 

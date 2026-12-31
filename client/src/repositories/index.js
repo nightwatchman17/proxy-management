@@ -513,7 +513,7 @@ const dashboard = {
   },
 };
 
-export const repository = isFirebaseConfigured
+export const repository = isFirebaseConfigured()
   ? firebaseRepository
   : {
     health: async () => ({ ok: true, storageMode: 'localStorage' }),

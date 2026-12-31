@@ -10,22 +10,32 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+const hasValue = (v) => v && !String(v).includes('your-') && !String(v).includes('your-project-id');
+
 const configured =
-  firebaseConfig.apiKey &&
-  firebaseConfig.projectId &&
-  !firebaseConfig.apiKey.includes('your-');
+  hasValue(firebaseConfig.apiKey) &&
+  hasValue(firebaseConfig.projectId) &&
+  hasValue(firebaseConfig.appId);
 
 let app;
 let db;
 
 if (configured) {
-  app = initializeApp(firebaseConfig);
-  db = getFirestore(app);
+  try {
+    app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    console.log('[Firebase] Initialized Firestore for project:', firebaseConfig.projectId);
+  } catch (err) {
+    console.error('[Firebase] Failed to initialize:', err.message);
+    app = null;
+    db = null;
+  }
 } else {
+  console.log('[Firebase] Not configured — falling back to localStorage. Set VITE_FIREBASE_* env vars and restart dev server.');
   app = null;
   db = null;
 }
 
 export { db };
-export const isFirebaseConfigured = configured;
+export const isFirebaseConfigured = () => configured && db !== null;
 export default app;

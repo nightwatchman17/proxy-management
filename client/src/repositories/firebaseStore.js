@@ -2,25 +2,40 @@ import {
   collection,
   doc,
   getDocs,
-  addDoc,
   setDoc,
-  deleteDoc,
-  query,
-  where,
   getDoc,
   writeBatch,
-  Timestamp,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured, firebaseConfig } from '../firebase.js';
+import { db, isFirebaseConfigured } from '../firebase.js';
+import seedTeachers from '../data/teachers.json';
+import seedRoutines from '../data/routines.json';
 import {
   buildTeacherDayLoad,
   validateCandidate,
-  assertValidManualAssignment,
-  teacherHasSubject,
-  classAssignmentKey,
   hasDuplicateActiveClassAssignment,
 } from '../services/validation.js';
 import { generateProxyPlan } from '../services/proxyEngine.js';
+import {
+  SEED_VERSION,
+  asArray,
+  str,
+  uid,
+  dayNameFromDate,
+  normalizeDay,
+  normalizeTeacher,
+  normalizeRoutine,
+  validateRoutine,
+  isValidTimeInterval,
+  assertUniqueEmpId,
+  isSeedOwnedTeacher,
+  isSeedOwnedRoutine,
+  preserveHistoryAcrossSeed,
+  computeTeacherStats,
+  planSaveAssignments,
+  recommendProxyForRow,
+  resolveAssignmentSlot,
+  buildDailyDashboard,
+} from '../services/domain.js';
 
 const COLLECTIONS = {
   teachers: 'teachers',
@@ -30,603 +45,741 @@ const COLLECTIONS = {
   settings: 'settings',
 };
 
-const asArray = (v) => (Array.isArray(v) ? v : []);
-const str = (v) => String(v ?? '').trim();
-const list = (v) => (Array.isArray(v) ? v : String(v || '').split(',').map(str).filter(Boolean));
-const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+const clone = (value) => JSON.parse(JSON.stringify(value));
 
-function normalizeTeacher(p, fallbackId) {
-  return {
-    id: p.id || fallbackId,
-    name: str(p.name),
-    subjects: list(p.subjects),
-    active: p.active !== false,
-    phone: str(p.phone),
-    email: str(p.email),
-    position: str(p.position),
-    maxDailyClasses: Number.isFinite(p.maxDailyClasses) ? p.maxDailyClasses : null,
-  };
-}
-
-function normalizeRoutine(p, fallbackId) {
-  return {
-    id: p.id || fallbackId,
-    teacherId: str(p.teacherId),
-    day: str(p.day),
-    version: str(p.version),
-    className: str(p.className),
-    section: str(p.section),
-    subject: str(p.subject),
-    periodLabel: str(p.periodLabel),
-    startTime: str(p.startTime),
-    endTime: str(p.endTime),
-    room: str(p.room),
-  };
-}
-
-function validateRoutine(r) {
-  for (const key of ['teacherId', 'day', 'version', 'className', 'subject', 'startTime', 'endTime']) {
-    if (!str(r[key])) throw new Error(`${key} is required`);
+/** Remove undefined values (Firestore rejects undefined fields). */
+function cleanDoc(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (v === undefined) continue;
+    out[k] = v;
   }
-  if (r.startTime >= r.endTime) throw new Error('startTime must be before endTime');
-}
-
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
+  return out;
 }
 
 async function requireFirebase() {
-  if (!isFirebaseConfigured || !db) {
+  if (!isFirebaseConfigured() || !db) {
     throw new Error('Firebase is not configured. Set VITE_FIREBASE_* env vars and restart.');
   }
 }
 
 async function fetchCollection(name) {
   await requireFirebase();
-  const snap = await getDocs(collection(db, name));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const snap = await getDocs(collection(db, COLLECTIONS[name]));
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
 }
 
-async function writeDoc(name, id, data) {
-  await requireFirebase();
-  const clean = { ...data };
-  if (clean.id) delete clean.id;
-  await setDoc(doc(db, name, id), clean, { merge: true });
-  return { id, ...clean };
-}
-
-async function addDocWithId(name, id, data) {
-  await requireFirebase();
-  const clean = { ...data };
-  if (clean.id) delete clean.id;
-  await setDoc(doc(db, name, id), clean);
-  return { id, ...clean };
-}
-
-async function removeDoc(name, id) {
-  await requireFirebase();
-  await deleteDoc(doc(db, name, id));
-}
-
-function serializable(value) {
-  if (value instanceof Timestamp) return value.toDate().toISOString();
-  return value;
-}
-
-function cleanForFirestore(data) {
-  const out = {};
-  for (const [k, v] of Object.entries(data)) {
-    if (v === undefined) continue;
-    out[k] = serializable(v);
+/** Run batch operations in chunks of <= 400 writes. `ops` items are (batch) => void. */
+async function commitOps(ops) {
+  const list = asArray(ops);
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const op of list.slice(i, i + 400)) op(batch);
+    await batch.commit();
   }
-  return out;
 }
 
-/* -------------------- Teachers -------------------- */
+async function patchAssignmentRaw(id, patch) {
+  await requireFirebase();
+  const ref = doc(db, COLLECTIONS.assignments, id);
+  await setDoc(ref, cleanDoc({ ...patch, id, updatedAt: new Date().toISOString() }), { merge: true });
+  const snap = await getDoc(ref);
+  return snap.exists() ? { ...snap.data(), id: snap.id } : null;
+}
+
+/** Raw batch insert used ONLY after planSaveAssignments validation. Never re-validates. */
+async function persistMany(rows) {
+  const now = new Date().toISOString();
+  const entries = asArray(rows).map((a) => {
+    const { _meta, id: _dropId, ...rest } = a;
+    const hasProxy = Boolean(rest.proxyTeacherId);
+    const id = uid('as');
+    return cleanDoc({
+      ...rest,
+      id,
+      proxyTeacherId: hasProxy ? rest.proxyTeacherId : null,
+      proxyTeacherName: hasProxy ? (rest.proxyTeacherName || null) : null,
+      status: ['ASSIGNED', 'APPROVED', 'UNASSIGNED'].includes(rest.status)
+        ? rest.status
+        : (hasProxy ? 'ASSIGNED' : 'UNASSIGNED'),
+      generatedAt: rest.generatedAt || now,
+      updatedAt: now,
+    });
+  });
+  if (entries.length) {
+    await commitOps(entries.map((e) => (batch) => {
+      batch.set(doc(db, COLLECTIONS.assignments, e.id), e);
+    }));
+  }
+  return clone(entries);
+}
+
+async function getSettingsRaw() {
+  await requireFirebase();
+  const snap = await getDoc(doc(db, COLLECTIONS.settings, 'config'));
+  return snap.exists() ? snap.data() : {};
+}
+
+async function getMaxLimit() {
+  const settings = await getSettingsRaw();
+  return Number.isFinite(settings.maxDailyClasses) ? settings.maxDailyClasses : 5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Versioned seed + safe migration (preserves absences & assignments)  */
+/* ------------------------------------------------------------------ */
+
+async function runSeed({ force = false, resetMaxDailyClasses = false } = {}) {
+  await requireFirebase();
+  const settingsRef = doc(db, COLLECTIONS.settings, 'config');
+  const settingsSnap = await getDoc(settingsRef);
+  const settingsData = settingsSnap.exists() ? settingsSnap.data() : {};
+
+  if (!force && settingsData.seeded === true && settingsData.seedVersion === SEED_VERSION) {
+    return;
+  }
+
+  const [teacherDocs, routineDocs, absenceDocs, assignmentDocs] = await Promise.all([
+    getDocs(collection(db, COLLECTIONS.teachers)).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+    getDocs(collection(db, COLLECTIONS.routines)).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+    getDocs(collection(db, COLLECTIONS.absences)).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+    getDocs(collection(db, COLLECTIONS.assignments)).then((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }))),
+  ]);
+
+  const { absences, assignments, extraStubs } = preserveHistoryAcrossSeed({
+    absences: absenceDocs,
+    assignments: assignmentDocs,
+    oldTeachers: teacherDocs,
+    seedTeachers,
+  });
+
+  const seedTeacherIds = new Set(seedTeachers.map((t) => t.id));
+  const seedRoutineIds = new Set(seedRoutines.map((r) => r.id));
+  const stubById = new Map(extraStubs.map((s) => [s.id, {
+    ...s,
+    position: s.position || 'Archived (not in LELLC list)',
+  }]));
+
+  const ops = [];
+
+  // 1. Upsert canonical seed teachers (99).
+  for (const t of seedTeachers) {
+    const normalized = cleanDoc(normalizeTeacher(t, t.id));
+    ops.push((batch) => batch.set(doc(db, COLLECTIONS.teachers, t.id), normalized, { merge: true }));
+  }
+
+  // 2. Deactivate archival stubs still referenced by historical records; delete unreferenced old seed teachers.
+  const keepArchivedIds = new Set(stubById.keys());
+  for (const old of teacherDocs) {
+    if (!isSeedOwnedTeacher(old)) continue; // never touch custom `t_*` teachers
+    if (seedTeacherIds.has(old.id)) continue;
+    if (keepArchivedIds.has(old.id)) {
+      const stub = cleanDoc(stubById.get(old.id));
+      ops.push((batch) => batch.set(doc(db, COLLECTIONS.teachers, old.id), stub, { merge: true }));
+    } else {
+      ops.push((batch) => batch.delete(doc(db, COLLECTIONS.teachers, old.id)));
+    }
+  }
+
+  // 3. Upsert canonical seed routines (sr_*); remove stale seed-owned routines (ndmsc-b*, jidsc-b*, old sr_*).
+  for (const r of seedRoutines) {
+    const normalized = cleanDoc(normalizeRoutine(r, r.id));
+    ops.push((batch) => batch.set(doc(db, COLLECTIONS.routines, r.id), normalized, { merge: true }));
+  }
+  for (const old of routineDocs) {
+    if (!isSeedOwnedRoutine(old)) continue; // never touch custom `r_*` routines
+    if (seedRoutineIds.has(old.id)) continue;
+    ops.push((batch) => batch.delete(doc(db, COLLECTIONS.routines, old.id)));
+  }
+
+  // 4. Persist remapped absences (and delete any that were deduped away).
+  const keptAbsenceIds = new Set(absences.map((a) => a.id));
+  for (const a of absences) {
+    const clean = cleanDoc({
+      ...a,
+      id: a.id,
+      date: str(a.date),
+      teacherId: str(a.teacherId),
+      reason: str(a.reason),
+      createdAt: str(a.createdAt) || new Date().toISOString(),
+    });
+    ops.push((batch) => batch.set(doc(db, COLLECTIONS.absences, a.id), clean, { merge: true }));
+  }
+  for (const old of absenceDocs) {
+    if (!keptAbsenceIds.has(old.id)) {
+      ops.push((batch) => batch.delete(doc(db, COLLECTIONS.absences, old.id)));
+    }
+  }
+
+  // 5. Persist remapped assignments (must satisfy isAssignment rules, including updatedAt).
+  const nowIso = new Date().toISOString();
+  for (const a of assignments) {
+    const hasProxy = Boolean(a.proxyTeacherId);
+    const status = a.status === 'CANCELLED'
+      ? 'CANCELLED'
+      : ['ASSIGNED', 'APPROVED', 'UNASSIGNED'].includes(a.status)
+        ? a.status
+        : (hasProxy ? 'ASSIGNED' : 'UNASSIGNED');
+    const clean = cleanDoc({
+      id: a.id,
+      date: str(a.date),
+      routineSlotId: str(a.routineSlotId),
+      absentTeacherId: str(a.absentTeacherId),
+      absentTeacherName: str(a.absentTeacherName) || str(a.absentTeacherId),
+      className: str(a.className),
+      section: str(a.section),
+      subject: str(a.subject),
+      periodLabel: str(a.periodLabel),
+      startTime: str(a.startTime),
+      endTime: str(a.endTime),
+      version: str(a.version),
+      proxyTeacherId: hasProxy ? str(a.proxyTeacherId) : null,
+      proxyTeacherName: hasProxy ? (str(a.proxyTeacherName) || null) : null,
+      status,
+      note: str(a.note),
+      generatedAt: str(a.generatedAt) || nowIso,
+      updatedAt: nowIso,
+    });
+    ops.push((batch) => batch.set(doc(db, COLLECTIONS.assignments, a.id), clean, { merge: true }));
+  }
+
+  await commitOps(ops);
+
+  // 6. Mark settings as seeded at SEED_VERSION (preserve user's maxDailyClasses unless resetting).
+  const maxDailyClasses = !resetMaxDailyClasses && Number.isFinite(settingsData.maxDailyClasses)
+    ? settingsData.maxDailyClasses
+    : 5;
+  await setDoc(settingsRef, {
+    seeded: true,
+    seedVersion: SEED_VERSION,
+    classDedupeMigrated: true,
+    maxDailyClasses,
+  }, { merge: true });
+}
+
+let seedPromise = null;
+
+function ensureSeeded() {
+  if (!seedPromise) {
+    seedPromise = runSeed().catch((err) => {
+      console.error('[Firestore] Seed/migration failed:', err);
+      throw err;
+    }).finally(() => {
+      seedPromise = null;
+    });
+  }
+  return seedPromise;
+}
+
+async function teacherStats(date) {
+  await ensureSeeded();
+  const [teachers, routines, assignments, absences, maxDailyClasses] = await Promise.all([
+    fetchCollection('teachers'),
+    fetchCollection('routines'),
+    fetchCollection('assignments'),
+    fetchCollection('absences'),
+    getMaxLimit(),
+  ]);
+  return computeTeacherStats({ teachers, routines, assignments, absences, date, maxDailyClasses });
+}
 
 const teachers = {
   async list() {
-    const items = await fetchCollection(COLLECTIONS.teachers);
-    return clone(items);
+    await ensureSeeded();
+    return fetchCollection('teachers');
   },
   async get(id) {
-    await requireFirebase();
+    await ensureSeeded();
     const snap = await getDoc(doc(db, COLLECTIONS.teachers, id));
-    if (!snap.exists()) return null;
-    return clone({ id: snap.id, ...snap.data() });
+    return snap.exists() ? { ...snap.data(), id: snap.id } : null;
+  },
+  async withStats(date) {
+    return teacherStats(date || new Date().toISOString().slice(0, 10));
+  },
+  async listWithStats(date) {
+    return this.withStats(date);
   },
   async create(payload) {
-    if (!str(payload.name)) throw new Error('Name is required');
-    const teacher = normalizeTeacher(payload, uid('t'));
-    await addDocWithId(COLLECTIONS.teachers, teacher.id, cleanForFirestore(teacher));
+    await ensureSeeded();
+    if (!str(payload?.name)) throw new Error('Name is required');
+    const existing = await fetchCollection('teachers');
+    const id = uid('t');
+    const teacher = normalizeTeacher(payload, id);
+    assertUniqueEmpId(existing, teacher.empId, id);
+    await setDoc(doc(db, COLLECTIONS.teachers, id), cleanDoc(teacher));
     return clone(teacher);
   },
   async update(id, patch) {
-    const existing = await this.get(id);
-    if (!existing) throw new Error('Teacher not found');
-    const updated = normalizeTeacher({ ...existing, ...patch, id }, id);
-    await writeDoc(COLLECTIONS.teachers, id, cleanForFirestore(updated));
-    return clone(updated);
+    await ensureSeeded();
+    const existing = await fetchCollection('teachers');
+    const current = existing.find((t) => t.id === id);
+    if (!current) throw new Error('Teacher not found');
+    const candidate = normalizeTeacher({ ...current, ...patch, id }, id);
+    if (!candidate.name) throw new Error('Name is required');
+    assertUniqueEmpId(existing, candidate.empId, id);
+    await setDoc(doc(db, COLLECTIONS.teachers, id), cleanDoc(candidate), { merge: true });
+    return clone(candidate);
   },
   async remove(id) {
-    const existing = await this.get(id);
-    if (!existing) return false;
-    await removeDoc(COLLECTIONS.teachers, id);
+    await ensureSeeded();
+    const batch = writeBatch(db);
+    batch.delete(doc(db, COLLECTIONS.teachers, id));
+    await batch.commit();
     return true;
   },
 };
 
-/* -------------------- Routines -------------------- */
-
 const routines = {
   async list(filters = {}) {
-    const items = await fetchCollection(COLLECTIONS.routines);
-    let filtered = items;
-    if (filters.day) filtered = filtered.filter((r) => r.day === filters.day);
-    if (filters.version) filtered = filtered.filter((r) => r.version === filters.version);
-    if (filters.teacherId) filtered = filtered.filter((r) => r.teacherId === filters.teacherId);
-    return clone(filtered);
+    await ensureSeeded();
+    let items = await fetchCollection('routines');
+    if (filters.day) {
+      const day = normalizeDay(filters.day);
+      items = items.filter((r) => r.day === day);
+    }
+    if (filters.version) items = items.filter((r) => r.version === filters.version);
+    if (filters.teacherId) items = items.filter((r) => r.teacherId === filters.teacherId);
+    return items;
   },
   async get(id) {
-    await requireFirebase();
+    await ensureSeeded();
     const snap = await getDoc(doc(db, COLLECTIONS.routines, id));
-    if (!snap.exists()) return null;
-    return clone({ id: snap.id, ...snap.data() });
+    return snap.exists() ? { ...snap.data(), id: snap.id } : null;
   },
   async create(payload) {
-    const slot = normalizeRoutine(payload, uid('r'));
+    await ensureSeeded();
+    const teacherList = await fetchCollection('teachers');
+    const teacher = teacherList.find((t) => t.id === payload.teacherId);
+    if (!teacher) throw new Error('Please select a valid teacher');
+    const id = uid('r');
+    const slot = normalizeRoutine({ ...payload, teacherName: str(payload.teacherName) || teacher.name }, id);
     validateRoutine(slot);
-    await addDocWithId(COLLECTIONS.routines, slot.id, cleanForFirestore(slot));
+    await setDoc(doc(db, COLLECTIONS.routines, id), cleanDoc(slot));
     return clone(slot);
   },
   async update(id, patch) {
-    const existing = await this.get(id);
-    if (!existing) throw new Error('Routine slot not found');
-    const updated = normalizeRoutine({ ...existing, ...patch, id }, id);
-    validateRoutine(updated);
-    await writeDoc(COLLECTIONS.routines, id, cleanForFirestore(updated));
-    return clone(updated);
+    await ensureSeeded();
+    const snap = await getDoc(doc(db, COLLECTIONS.routines, id));
+    if (!snap.exists()) throw new Error('Routine slot not found');
+    const merged = { ...snap.data(), ...patch, id };
+    const teacherList = await fetchCollection('teachers');
+    const teacher = teacherList.find((t) => t.id === merged.teacherId);
+    if (!teacher) throw new Error('Please select a valid teacher');
+    if (patch.teacherId && patch.teacherName === undefined) merged.teacherName = teacher.name;
+    const slot = normalizeRoutine(merged, id);
+    validateRoutine(slot);
+    await setDoc(doc(db, COLLECTIONS.routines, id), cleanDoc(slot), { merge: true });
+    return clone(slot);
   },
   async remove(id) {
-    const existing = await this.get(id);
-    if (!existing) return false;
-    await removeDoc(COLLECTIONS.routines, id);
+    await ensureSeeded();
+    const batch = writeBatch(db);
+    batch.delete(doc(db, COLLECTIONS.routines, id));
+    await batch.commit();
     return true;
   },
   async bulkReplace(items) {
-    const normalized = asArray(items).map((p, i) => normalizeRoutine(p, p.id || `r_${i + 1}`));
+    await ensureSeeded();
+    const normalized = asArray(items).map((p, i) => normalizeRoutine(p, p.id || uid('r') || `r_${i + 1}`));
     normalized.forEach(validateRoutine);
-    await requireFirebase();
-    const batch = writeBatch(db);
-    const existing = await fetchCollection(COLLECTIONS.routines);
-    for (const r of existing) batch.delete(doc(db, COLLECTIONS.routines, r.id));
-    for (const r of normalized) batch.set(doc(db, COLLECTIONS.routines, r.id), cleanForFirestore(r));
-    await batch.commit();
+    const existing = await fetchCollection('routines');
+    const nextIds = new Set(normalized.map((r) => r.id));
+    const ops = [];
+    for (const r of normalized) {
+      const clean = cleanDoc(r);
+      ops.push((batch) => batch.set(doc(db, COLLECTIONS.routines, r.id), clean));
+    }
+    for (const old of existing) {
+      if (!nextIds.has(old.id)) ops.push((batch) => batch.delete(doc(db, COLLECTIONS.routines, old.id)));
+    }
+    await commitOps(ops);
     return { ok: true, count: normalized.length };
   },
 };
 
-/* -------------------- Absences -------------------- */
-
 const absences = {
   async list(filters = {}) {
-    const items = await fetchCollection(COLLECTIONS.absences);
-    let filtered = items;
-    if (filters.date) filtered = filtered.filter((a) => a.date === filters.date);
-    if (filters.teacherId) filtered = filtered.filter((a) => a.teacherId === filters.teacherId);
-    return clone(filtered).sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + a.teacherId));
+    await ensureSeeded();
+    let items = await fetchCollection('absences');
+    if (filters.date) items = items.filter((a) => a.date === filters.date);
+    if (filters.teacherId) items = items.filter((a) => a.teacherId === filters.teacherId);
+    return items.sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId));
   },
-  async set(date, teacherIds, reason = '') {
+
+  async set(date, teacherIds, reason = undefined) {
+    await ensureSeeded();
     if (!date) throw new Error('date is required');
-    await requireFirebase();
-    const batch = writeBatch(db);
-    const existing = await fetchCollection(COLLECTIONS.absences);
-    for (const a of existing) {
-      if (a.date === date) batch.delete(doc(db, COLLECTIONS.absences, a.id));
-    }
+    const idList = [...new Set(asArray(teacherIds).map(str).filter(Boolean))];
+    const idSet = new Set(idList);
+    const all = await fetchCollection('absences');
+    const existingForDate = all.filter((a) => a.date === date);
     const now = new Date().toISOString();
-    const saved = [];
-    for (const teacherId of [...new Set(asArray(teacherIds))]) {
-      const id = uid('a');
-      const entry = { id, date, teacherId, reason, createdAt: now };
-      batch.set(doc(db, COLLECTIONS.absences, id), cleanForFirestore(entry));
-      saved.push(entry);
+
+    const toWrite = [];
+    const toDelete = [];
+    const nextForDate = [];
+    const keptTeacherIds = new Set();
+
+    for (const a of existingForDate) {
+      if (!idSet.has(a.teacherId)) {
+        toDelete.push(a.id);
+        continue;
+      }
+      keptTeacherIds.add(a.teacherId);
+      const nextReason = reason !== undefined ? str(reason) : str(a.reason);
+      const docData = { id: a.id, date, teacherId: a.teacherId, reason: nextReason, createdAt: a.createdAt || now };
+      toWrite.push(docData);
+      nextForDate.push(docData);
     }
-    await batch.commit();
-    return clone(saved);
+    for (const teacherId of idList) {
+      if (keptTeacherIds.has(teacherId)) continue;
+      const docData = { id: uid('a'), date, teacherId, reason: reason !== undefined ? str(reason) : '', createdAt: now };
+      toWrite.push(docData);
+      nextForDate.push(docData);
+    }
+
+    await commitOps([
+      ...toWrite.map((d) => (batch) => batch.set(doc(db, COLLECTIONS.absences, d.id), cleanDoc(d), { merge: true })),
+      ...toDelete.map((id) => (batch) => batch.delete(doc(db, COLLECTIONS.absences, id))),
+    ]);
+    return clone(nextForDate);
   },
+
   async add(date, teacherId, reason = '') {
-    const existing = (await this.list({ date })).find((a) => a.teacherId === teacherId);
+    await ensureSeeded();
+    const all = await fetchCollection('absences');
+    const existing = all.find((a) => a.date === date && a.teacherId === teacherId);
     if (existing) return clone(existing);
-    const entry = { id: uid('a'), date, teacherId, reason, createdAt: new Date().toISOString() };
-    await addDocWithId(COLLECTIONS.absences, entry.id, cleanForFirestore(entry));
+    const entry = { id: uid('a'), date, teacherId: str(teacherId), reason: reason === undefined ? '' : str(reason), createdAt: new Date().toISOString() };
+    await setDoc(doc(db, COLLECTIONS.absences, entry.id), cleanDoc(entry));
     return clone(entry);
   },
+
   async remove(date, teacherId) {
-    const items = await this.list({ date, teacherId });
-    let removed = false;
-    for (const a of items) {
-      await removeDoc(COLLECTIONS.absences, a.id);
-      removed = true;
-    }
-    return removed;
+    await ensureSeeded();
+    const all = await fetchCollection('absences');
+    const matches = all.filter((a) => a.date === date && a.teacherId === teacherId);
+    await commitOps(matches.map((m) => (batch) => batch.delete(doc(db, COLLECTIONS.absences, m.id))));
+    return matches.length > 0;
   },
 };
 
-/* -------------------- Assignments -------------------- */
-
 const assignments = {
   async list(filters = {}) {
-    const items = await fetchCollection(COLLECTIONS.assignments);
-    let filtered = items;
-    if (filters.date) filtered = filtered.filter((a) => a.date === filters.date);
-    if (filters.status) filtered = filtered.filter((a) => a.status === filters.status);
+    await ensureSeeded();
+    let items = await fetchCollection('assignments');
+    if (filters.date) items = items.filter((a) => a.date === filters.date);
+    if (filters.status) items = items.filter((a) => a.status === filters.status);
     if (filters.teacherId) {
-      filtered = filtered.filter((a) => a.proxyTeacherId === filters.teacherId || a.absentTeacherId === filters.teacherId);
+      items = items.filter((a) => a.proxyTeacherId === filters.teacherId || a.absentTeacherId === filters.teacherId);
     }
-    return clone(filtered).sort((a, b) => {
+    return items.sort((a, b) => {
       const d = String(a.date).localeCompare(String(b.date));
       return d || String(a.startTime || '').localeCompare(String(b.startTime || ''));
     });
   },
   async get(id) {
-    await requireFirebase();
+    await ensureSeeded();
     const snap = await getDoc(doc(db, COLLECTIONS.assignments, id));
-    if (!snap.exists()) return null;
-    return clone({ id: snap.id, ...snap.data() });
+    return snap.exists() ? { ...snap.data(), id: snap.id } : null;
   },
+
   async createMany(items) {
-    const now = new Date().toISOString();
-    await requireFirebase();
-    const batch = writeBatch(db);
-    const created = [];
-    for (const a of asArray(items)) {
-      const id = a.id || uid('as');
-      const entry = {
-        ...a,
-        id,
-        status: a.status || (a.proxyTeacherId ? 'ASSIGNED' : 'UNASSIGNED'),
-        generatedAt: a.generatedAt || now,
-        updatedAt: now,
-      };
-      batch.set(doc(db, COLLECTIONS.assignments, id), cleanForFirestore(entry));
-      created.push(entry);
+    await ensureSeeded();
+    const rows = asArray(items);
+    if (rows.some((a) => !str(a?.date))) throw new Error('date is required for every assignment');
+    if (!rows.length) return [];
+    const [teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('absences'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
+    const byDate = new Map();
+    for (const a of rows) {
+      if (!byDate.has(a.date)) byDate.set(a.date, []);
+      byDate.get(a.date).push(a);
     }
-    await batch.commit();
-    return clone(created);
+    const toCreate = [];
+    const errors = [];
+    for (const [date, group] of byDate.entries()) {
+      const plan = planSaveAssignments({
+        date,
+        items: group,
+        teachers: teachersList,
+        routines: routinesList,
+        absences: absencesList,
+        assignments: assignmentsList,
+        maxDailyClasses,
+      });
+      toCreate.push(...plan.toCreate);
+      errors.push(...plan.errors);
+    }
+    if (errors.length) {
+      const err = new Error('Some assignments failed validation');
+      err.errors = errors;
+      throw err;
+    }
+    return persistMany(toCreate);
   },
-  async update(id, patch) {
-    const state = await this._loadState();
-    const existing = state.assignments.find((a) => a.id === id);
-    if (!existing) throw new Error('Assignment not found');
 
-    const nextPatch = { ...patch };
-    const nextStatus = nextPatch.status || existing.status;
-    const nextProxyId = nextPatch.proxyTeacherId !== undefined ? nextPatch.proxyTeacherId : existing.proxyTeacherId;
+  async update(id, patch = {}) {
+    await ensureSeeded();
+    const [snap, teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      getDoc(doc(db, COLLECTIONS.assignments, id)),
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('absences'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
+    if (!snap.exists()) throw new Error('Assignment not found');
+    const existing = { ...snap.data(), id: snap.id };
+    const merged = { ...existing, ...patch, id, date: existing.date };
+    if (existing.status === 'CANCELLED' && patch.status === undefined && patch.proxyTeacherId !== undefined) {
+      merged.status = patch.proxyTeacherId ? 'ASSIGNED' : 'UNASSIGNED';
+    }
+    const nextStatus = merged.status || existing.status;
+    const nextProxyId = merged.proxyTeacherId;
 
-    if (nextStatus !== 'CANCELLED' && hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
-      throw new Error('Another active assignment already exists for this class/date');
+    if (nextStatus !== 'CANCELLED' && hasDuplicateActiveClassAssignment(assignmentsList, merged, id)) {
+      throw new Error(`Class ${merged.className} already has another active assignment on ${existing.date}`);
     }
 
     if (nextStatus === 'CANCELLED') {
-      nextPatch.status = 'CANCELLED';
-      return this._patchRaw(id, nextPatch);
+      return patchAssignmentRaw(id, { status: 'CANCELLED' });
     }
 
-    if (nextProxyId) {
-      const teacher = state.teachers.find((t) => t.id === nextProxyId);
+    const needsProxyValidation = Boolean(nextProxyId) && (
+      (patch.proxyTeacherId !== undefined && patch.proxyTeacherId !== existing.proxyTeacherId)
+      || patch.startTime !== undefined
+      || patch.endTime !== undefined
+      || patch.subject !== undefined
+      || existing.status === 'CANCELLED'
+    );
+
+    if (needsProxyValidation) {
+      const teacher = teachersList.find((t) => t.id === nextProxyId);
       if (!teacher) throw new Error('Proxy teacher not found');
-      const slot = state.routines.find((r) => r.id === existing.routineSlotId) || {
-        id: existing.routineSlotId,
-        teacherId: existing.absentTeacherId,
-        day: dayNameFromDate(existing.date),
-        startTime: existing.startTime,
-        endTime: existing.endTime,
-        className: existing.className,
-        subject: existing.subject,
-      };
-      const day = slot.day || dayNameFromDate(existing.date);
-      const dayRoutines = state.routines.filter((r) => r.day === day);
-      const absentTeacherIds = new Set(state.absences.filter((a) => a.date === existing.date).map((a) => a.teacherId));
+      if (!isValidTimeInterval(merged.startTime, merged.endTime)) {
+        throw new Error(`Invalid time interval ${merged.startTime}-${merged.endTime}`);
+      }
+      const slot = resolveAssignmentSlot(merged, routinesList, existing.date);
+      const absentTeacherIds = new Set(absencesList.filter((a) => a.date === existing.date).map((a) => a.teacherId));
       absentTeacherIds.add(existing.absentTeacherId);
       const loadMap = buildTeacherDayLoad({
         date: existing.date,
-        routines: dayRoutines,
-        assignments: state.assignments,
+        routines: routinesList.filter((r) => r.day === slot.day),
+        assignments: assignmentsList,
       });
-
-      assertValidManualAssignment({
+      const v = validateCandidate({
         candidate: teacher,
         slot,
         date: existing.date,
         absentTeacherIds,
         loadMap,
-        maxDailyClasses: state.settings.maxDailyClasses,
-        ignoreAssignmentId: existing.id,
+        maxDailyClasses,
+        ignoreAssignmentId: id,
       });
-
-      nextPatch.proxyTeacherName = teacher.name;
-      nextPatch.status = nextStatus === 'APPROVED' ? 'APPROVED' : 'ASSIGNED';
-    } else {
-      nextPatch.proxyTeacherId = null;
-      nextPatch.proxyTeacherName = null;
-      nextPatch.status = 'UNASSIGNED';
+      if (!v.ok) {
+        const err = new Error(`Cannot assign ${teacher.name}: ${v.reasons.join('; ')}`);
+        err.reasons = v.reasons;
+        throw err;
+      }
     }
-    return this._patchRaw(id, nextPatch);
+
+    if (nextProxyId) {
+      const teacher = teachersList.find((t) => t.id === nextProxyId);
+      if (!teacher) throw new Error('Proxy teacher not found');
+      const nextPatch = {
+        proxyTeacherId: teacher.id,
+        proxyTeacherName: teacher.name,
+        status: nextStatus === 'APPROVED' ? 'APPROVED' : 'ASSIGNED',
+      };
+      if (patch.startTime !== undefined) nextPatch.startTime = str(merged.startTime);
+      if (patch.endTime !== undefined) nextPatch.endTime = str(merged.endTime);
+      if (patch.subject !== undefined) nextPatch.subject = str(merged.subject);
+      if (patch.note !== undefined) nextPatch.note = str(patch.note);
+      return patchAssignmentRaw(id, nextPatch);
+    }
+
+    const nextPatch = { proxyTeacherId: null, proxyTeacherName: null, status: 'UNASSIGNED' };
+    if (patch.note !== undefined) nextPatch.note = str(patch.note);
+    return patchAssignmentRaw(id, nextPatch);
   },
+
   async regenerate(id) {
-    const state = await this._loadState();
-    const existing = state.assignments.find((a) => a.id === id);
-    if (!existing) throw new Error('Assignment not found');
-    const slot = state.routines.find((r) => r.id === existing.routineSlotId);
-    if (!slot) throw new Error('Original routine slot not found');
-
-    const day = dayNameFromDate(existing.date);
-    const absentTeacherIds = new Set(state.absences.filter((a) => a.date === existing.date).map((a) => a.teacherId));
-    absentTeacherIds.add(existing.absentTeacherId);
-    const loadMap = buildTeacherDayLoad({
+    await ensureSeeded();
+    const [snap, teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      getDoc(doc(db, COLLECTIONS.assignments, id)),
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('absences'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
+    if (!snap.exists()) throw new Error('Assignment not found');
+    const existing = { ...snap.data(), id: snap.id };
+    if (hasDuplicateActiveClassAssignment(assignmentsList, { ...existing, date: existing.date }, id)) {
+      throw new Error(`Class ${existing.className} already has another active assignment on ${existing.date}`);
+    }
+    const slot = resolveAssignmentSlot(existing, routinesList, existing.date);
+    const chosen = recommendProxyForRow({
       date: existing.date,
-      routines: state.routines.filter((r) => r.day === day),
-      assignments: state.assignments,
+      slot,
+      teachers: teachersList,
+      routines: routinesList,
+      assignments: assignmentsList,
+      absences: absencesList,
+      maxDailyClasses,
+      ignoreAssignmentId: id,
     });
-
-    if (hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
-      throw new Error('Another active assignment already exists for this class/date');
-    }
-
-    const candidates = [];
-    for (const candidate of state.teachers.filter((t) => t.active)) {
-      const v = validateCandidate({
-        candidate,
-        slot,
-        date: existing.date,
-        absentTeacherIds,
-        loadMap,
-        maxDailyClasses: state.settings.maxDailyClasses,
-        ignoreAssignmentId: existing.id,
-      });
-      if (!v.ok) continue;
-      const entry = loadMap.get(candidate.id) || { regular: [], proxies: [] };
-      candidates.push({
-        candidate,
-        subjectMatch: teacherHasSubject(candidate, slot.subject) ? 1 : 0,
-        load: (entry.regular?.length || 0) + (entry.proxies?.filter((p) => p.status !== 'CANCELLED' && p.id !== existing.id).length || 0),
-        name: String(candidate.name || '').toLowerCase(),
-        id: String(candidate.id),
-      });
-    }
-    candidates.sort((a, b) => (b.subjectMatch - a.subjectMatch) || (a.load - b.load) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-    const chosen = candidates[0]?.candidate || null;
-
-    return this._patchRaw(id, {
+    return patchAssignmentRaw(id, {
       proxyTeacherId: chosen ? chosen.id : null,
       proxyTeacherName: chosen ? chosen.name : null,
       status: chosen ? 'ASSIGNED' : 'UNASSIGNED',
       note: chosen ? 'Regenerated' : 'No eligible teacher available (regenerated).',
     });
   },
-  async findBySlotDate(routineSlotId, date) {
-    const items = await this.list({ date });
-    return clone(items.find((a) => a.routineSlotId === routineSlotId && a.status !== 'CANCELLED') || null);
+
+  async previewRow(date, row, stagedRows = []) {
+    await ensureSeeded();
+    const [teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('absences'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
+    const slot = resolveAssignmentSlot(row, routinesList, date);
+    if (!isValidTimeInterval(slot.startTime, slot.endTime)) {
+      throw new Error(`Invalid row time interval ${slot.startTime}-${slot.endTime}`);
+    }
+    const chosen = recommendProxyForRow({
+      date,
+      slot,
+      teachers: teachersList,
+      routines: routinesList,
+      assignments: assignmentsList,
+      absences: absencesList,
+      maxDailyClasses,
+      stagedRows,
+      currentStagedId: row.id || null,
+    });
+    const { _meta, ...restRow } = row;
+    const id = str(row.id).startsWith('plan_') ? row.id : uid('plan');
+    return clone({
+      ...restRow,
+      id,
+      date,
+      proxyTeacherId: chosen ? chosen.id : null,
+      proxyTeacherName: chosen ? chosen.name : null,
+      status: chosen ? 'ASSIGNED' : 'UNASSIGNED',
+      note: chosen ? '' : 'No eligible teacher available (constraints: absence/limit/time/active).',
+    });
   },
+
+  async findBySlotDate(routineSlotId, date) {
+    await ensureSeeded();
+    const all = await fetchCollection('assignments');
+    return clone(all.find((a) => a.routineSlotId === routineSlotId && a.date === date && a.status !== 'CANCELLED') || null);
+  },
+
   async generate(date, absentTeacherIds) {
+    await ensureSeeded();
     if (!date) throw new Error('date is required');
-    const state = await this._loadState();
-    const priorReason = state.absences.find((a) => a.date === date)?.reason || '';
-    await absences.set(date, asArray(absentTeacherIds), priorReason);
-    const refreshed = await this._loadState();
+    await absences.set(date, asArray(absentTeacherIds), undefined);
+    const [teachersList, routinesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
     const plan = generateProxyPlan({
       date,
-      day: state._normalizeDay(dayNameFromDate(date)),
-      teachers: refreshed.teachers,
-      routines: refreshed.routines,
+      day: dayNameFromDate(date),
+      teachers: teachersList,
+      routines: routinesList,
       absentTeacherIds: asArray(absentTeacherIds),
-      existingAssignments: refreshed.assignments,
-      maxDailyClasses: refreshed.settings.maxDailyClasses,
+      existingAssignments: assignmentsList,
+      maxDailyClasses,
     });
-    plan.assignments = plan.assignments.map((a) => ({ ...a, id: a.id || uid('plan') }));
+    plan.assignments = plan.assignments.map((a) => ({ ...a, id: uid('plan') }));
     return clone(plan);
   },
+
   async save(date, items) {
+    await ensureSeeded();
     if (!date) throw new Error('date is required');
     if (!asArray(items).length) throw new Error('assignments array is required');
-
-    const state = await this._loadState();
-    const day = dayNameFromDate(date);
-    const teachersById = new Map(state.teachers.map((t) => [t.id, t]));
-    const routinesById = new Map(state.routines.map((r) => [r.id, r]));
-    const absentTeacherIds = new Set(state.absences.filter((a) => a.date === date).map((a) => a.teacherId));
-    const loadMap = buildTeacherDayLoad({
+    const [teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('absences'),
+      fetchCollection('assignments'),
+      getMaxLimit(),
+    ]);
+    const plan = planSaveAssignments({
       date,
-      routines: state.routines.filter((r) => r.day === day),
-      assignments: state.assignments,
+      items,
+      teachers: teachersList,
+      routines: routinesList,
+      absences: absencesList,
+      assignments: assignmentsList,
+      maxDailyClasses,
     });
-    const activeForDate = state.assignments.filter((a) => a.date === date && a.status !== 'CANCELLED');
-    const usedSlots = new Set(activeForDate.map((a) => a.routineSlotId));
-    const usedClassKeys = new Set(activeForDate.map((a) => classAssignmentKey(a)));
-
-    const toCreate = [];
-    const errors = [];
-
-    for (const a of asArray(items)) {
-      const slot = routinesById.get(a.routineSlotId);
-      if (!slot) { errors.push({ routineSlotId: a.routineSlotId, error: 'Routine slot not found' }); continue; }
-      if (usedSlots.has(slot.id)) {
-        errors.push({ routineSlotId: slot.id, error: 'Assignment already exists for this slot/date' });
-        continue;
-      }
-      usedSlots.add(slot.id);
-
-      if (a.proxyTeacherId) {
-        const candidate = teachersById.get(a.proxyTeacherId);
-        if (!candidate) { errors.push({ routineSlotId: slot.id, error: `Proxy teacher ${a.proxyTeacherId} not found` }); continue; }
-        const v = validateCandidate({
-          candidate, slot, date, absentTeacherIds, loadMap,
-          maxDailyClasses: state.settings.maxDailyClasses,
-        });
-        if (!v.ok) { errors.push({ routineSlotId: slot.id, error: 'Validation failed', reasons: v.reasons }); continue; }
-        if (!loadMap.has(candidate.id)) loadMap.set(candidate.id, { regular: [], proxies: [] });
-        loadMap.get(candidate.id).proxies.push({ ...a, status: a.status || 'ASSIGNED' });
-      }
-
-      const hasProxy = Boolean(a.proxyTeacherId);
-      toCreate.push({
-        date,
-        routineSlotId: slot.id,
-        absentTeacherId: slot.teacherId,
-        absentTeacherName: teachersById.get(slot.teacherId)?.name || a.absentTeacherName || slot.teacherId,
-        className: slot.className,
-        section: slot.section || '',
-        subject: slot.subject,
-        periodLabel: slot.periodLabel || '',
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        version: slot.version || '',
-        proxyTeacherId: hasProxy ? a.proxyTeacherId : null,
-        proxyTeacherName: hasProxy ? (teachersById.get(a.proxyTeacherId)?.name || a.proxyTeacherName || null) : null,
-        status: a.status || (hasProxy ? 'ASSIGNED' : 'UNASSIGNED'),
-        note: a.note || '',
-      });
-    }
-
-    if (errors.length) {
-      const err = new Error('Some assignments failed validation');
-      err.errors = errors;
+    if (plan.errors.length) {
+      const err = new Error(`Cannot save ${plan.errors.length} row(s) — nothing was saved. Review the conflicts listed below.`);
+      err.errors = plan.errors;
       throw err;
     }
-    return this.createMany(toCreate);
+    return persistMany(plan.toCreate);
   },
+
   async removeByDate(date) {
-    const items = await this.list({ date });
-    let count = 0;
-    for (const a of items) {
-      await removeDoc(COLLECTIONS.assignments, a.id);
-      count += 1;
-    }
-    return count;
-  },
-
-  /* Internal helpers */
-
-  async _loadState() {
-    const [teachers, routines, absences, assignments] = await Promise.all([
-      teachers.list(),
-      routines.list(),
-      absences.list(),
-      this.list(),
-    ]);
-    const settingsDoc = await this._getSettings();
-    const settings = settingsDoc || { maxDailyClasses: 5 };
-    return {
-      teachers,
-      routines,
-      absences,
-      assignments,
-      settings,
-      _normalizeDay: normalizeDay,
-    };
-  },
-
-  async _getSettings() {
-    await requireFirebase();
-    const snap = await getDoc(doc(db, COLLECTIONS.settings, 'config'));
-    if (!snap.exists()) return null;
-    return snap.data();
-  },
-
-  async _patchRaw(id, patch) {
-    const existing = await this.get(id);
-    if (!existing) throw new Error('Assignment not found');
-    const updated = { ...existing, ...patch, id, updatedAt: new Date().toISOString() };
-    await writeDoc(COLLECTIONS.assignments, id, cleanForFirestore(updated));
-    return clone(updated);
+    await ensureSeeded();
+    const all = await fetchCollection('assignments');
+    const matches = all.filter((a) => a.date === date);
+    await commitOps(matches.map((m) => (batch) => batch.delete(doc(db, COLLECTIONS.assignments, m.id))));
+    return matches.length;
   },
 };
-
-function normalizeDay(day) {
-  if (!day) return day;
-  const map = {
-    sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', tues: 'Tuesday', wed: 'Wednesday',
-    thu: 'Thursday', thur: 'Thursday', thurs: 'Thursday', fri: 'Friday', sat: 'Saturday',
-  };
-  const k = str(day).toLowerCase();
-  return map[k] || str(day).charAt(0).toUpperCase() + str(day).slice(1).toLowerCase();
-}
-
-function dayNameFromDate(dateStr) {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
-}
-
-/* -------------------- Dashboard -------------------- */
 
 const dashboard = {
   async daily(date) {
-    const target = date || new Date().toISOString().slice(0, 10);
-    const state = await assignments._loadState();
-    const currentAbsences = state.absences.filter((a) => a.date === target);
-    const currentAssignments = state.assignments.filter((a) => a.date === target);
-    const byStatus = {};
-    for (const a of currentAssignments) byStatus[a.status] = (byStatus[a.status] || 0) + 1;
-
-    const load = new Map();
-    for (const r of state.routines) {
-      if (!load.has(r.teacherId)) load.set(r.teacherId, { regular: 0, proxy: 0 });
-      load.get(r.teacherId).regular += 1;
-    }
-    for (const a of currentAssignments) {
-      if (!a.proxyTeacherId || a.status === 'CANCELLED') continue;
-      if (!load.has(a.proxyTeacherId)) load.set(a.proxyTeacherId, { regular: 0, proxy: 0 });
-      load.get(a.proxyTeacherId).proxy += 1;
-    }
-    const tmap = new Map(state.teachers.map((t) => [t.id, t]));
-    const busiest = [...load.entries()]
-      .map(([teacherId, v]) => ({
-        teacherId,
-        name: tmap.get(teacherId)?.name || teacherId,
-        total: v.regular + v.proxy,
-        regular: v.regular,
-        proxy: v.proxy,
-      }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5);
-
-    return {
-      date: target,
-      totalTeachers: state.teachers.length,
-      activeTeachers: state.teachers.filter((t) => t.active).length,
-      absentTeachers: currentAbsences.length,
-      routines: state.routines.length,
-      assignments: currentAssignments.length,
-      byStatus,
-      busiest,
-      recentAbsences: currentAbsences.map((a) => ({ ...a, teacherName: tmap.get(a.teacherId)?.name || a.teacherId })),
-    };
+    await ensureSeeded();
+    const [teachersList, routinesList, assignmentsList, absencesList, maxDailyClasses] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+      fetchCollection('assignments'),
+      fetchCollection('absences'),
+      getMaxLimit(),
+    ]);
+    return clone(buildDailyDashboard({
+      teachers: teachersList,
+      routines: routinesList,
+      assignments: assignmentsList,
+      absences: absencesList,
+      maxDailyClasses,
+      date,
+    }));
   },
 };
 
-export { teachers, routines, absences, assignments, dashboard };
-
 export const repository = {
   health: async () => {
-    if (!isFirebaseConfigured || !db) {
-      return { ok: false, storageMode: 'firestore', error: 'Firebase not configured', projectId: firebaseConfig.projectId };
-    }
-    try {
-      await getDocs(collection(db, COLLECTIONS.teachers));
-      return { ok: true, storageMode: 'firestore', projectId: firebaseConfig.projectId };
-    } catch (e) {
-      return { ok: false, storageMode: 'firestore', error: e.message, projectId: firebaseConfig.projectId };
-    }
+    await requireFirebase();
+    return { ok: true, storageMode: 'firestore' };
   },
   reset: async () => {
     await requireFirebase();
-    const batch = writeBatch(db);
     for (const name of Object.values(COLLECTIONS)) {
-      const items = await fetchCollection(name);
-      for (const item of items) batch.delete(doc(db, name, item.id));
+      const snap = await getDocs(collection(db, name));
+      await commitOps(snap.docs.map((d) => (batch) => batch.delete(doc(db, name, d.id))));
     }
-    await batch.commit();
+    seedPromise = null;
+    await runSeed({ force: true, resetMaxDailyClasses: true });
     return { ok: true };
   },
   teachers,
@@ -635,3 +788,6 @@ export const repository = {
   assignments,
   dashboard,
 };
+
+export { ensureSeeded, runSeed };
+export default repository;

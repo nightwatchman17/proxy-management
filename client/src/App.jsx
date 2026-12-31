@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Layout from './components/Layout.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Teachers from './pages/Teachers.jsx';
@@ -7,25 +7,45 @@ import Absences from './pages/Absences.jsx';
 import Assignments from './pages/Assignments.jsx';
 import History from './pages/History.jsx';
 import { repository } from './repositories/index.js';
+import { todayLocalISO } from './utils/format.js';
 
 export default function App() {
   const [view, setView] = useState('dashboard');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayLocalISO());
   const [health, setHealth] = useState(null);
+  const [stagedByDate, setStagedByDate] = useState({});
 
   useEffect(() => {
-    repository.health().then(setHealth).catch((e) => setHealth({ ok: false, storageMode: 'localStorage', error: e.message }));
+    repository.health()
+      .then(setHealth)
+      .catch((e) => setHealth({ ok: false, storageMode: 'localStorage', error: e.message }));
   }, []);
 
   const resetData = async () => {
-    if (!window.confirm('Reset all local data back to the imported Excel seed? This deletes your saved changes.')) return;
-    await repository.reset();
-    window.location.reload();
+    const isFirestore = health?.storageMode === 'firestore';
+    const msg = isFirestore
+      ? 'Reset Firestore to the Excel workbook seed?\n\nThis deletes ALL saved absences, assignments, and custom teacher/routine edits in Firebase, then re-imports the 99 teachers and routines. Continue?'
+      : 'Reset local browser data to the Excel workbook seed?\n\nThis clears local absences, assignments, and edits, then re-imports the 99 teachers and routines. Continue?';
+    if (!window.confirm(msg)) return;
+    try {
+      await repository.reset();
+      setStagedByDate({});
+      window.location.reload();
+    } catch (err) {
+      window.alert(`Reset failed: ${err.message}`);
+    }
   };
 
-  const storageMode = health?.storageMode || 'localStorage';
-  const isFirestore = storageMode === 'firestore';
-  const dotColor = health?.ok ? 'bg-brand-400 shadow-[0_0_8px_rgba(52,211,163,0.9)]' : 'bg-amber-500';
+  const handlePlanGenerated = useCallback((targetDate, plan) => {
+    const rows = (plan?.assignments || []).map((r, idx) => ({
+      ...r,
+      id: String(r.id || '').startsWith('plan_') ? r.id : `plan_${Date.now().toString(36)}_${idx}`,
+      status: r.proxyTeacherId ? (r.status === 'APPROVED' ? 'APPROVED' : 'ASSIGNED') : 'UNASSIGNED',
+    }));
+    setStagedByDate((prev) => ({ ...prev, [targetDate]: rows }));
+  }, []);
+
+  const stagedCount = stagedByDate[date]?.length || 0;
 
   return (
     <Layout
@@ -34,25 +54,27 @@ export default function App() {
       date={date}
       onDateChange={setDate}
       onReset={resetData}
+      health={health}
+      stagedCount={stagedCount}
     >
-      <div className={`mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium shadow-glow ${
-        isFirestore
-          ? 'border-brand-400/25 bg-brand-500/10 text-brand-200'
-          : 'border-slate-700/25 bg-slate-800/50 text-slate-300'
-      }`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
-        {isFirestore
-          ? `Firestore · project ${health?.projectId || 'proxy-management-c33ea'}`
-          : health?.error
-            ? `localStorage · ${health.error}`
-            : 'localStorage · data saved in this browser'
-        }
-      </div>
       {view === 'dashboard' && <Dashboard date={date} onNavigate={setView} />}
-      {view === 'teachers' && <Teachers />}
+      {view === 'teachers' && <Teachers date={date} />}
       {view === 'routines' && <Routines />}
-      {view === 'absences' && <Absences date={date} onDone={() => setView('assignments')} />}
-      {view === 'assignments' && <Assignments date={date} />}
+      {view === 'absences' && (
+        <Absences
+          date={date}
+          onDone={() => setView('assignments')}
+          onPlanGenerated={handlePlanGenerated}
+        />
+      )}
+      {view === 'assignments' && (
+        <Assignments
+          date={date}
+          onNavigate={setView}
+          stagedByDate={stagedByDate}
+          setStagedByDate={setStagedByDate}
+        />
+      )}
       {view === 'history' && <History date={date} />}
     </Layout>
   );

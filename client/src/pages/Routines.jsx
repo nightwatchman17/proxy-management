@@ -1,136 +1,392 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Filter } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, RefreshCw, X, AlertCircle } from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
+import timeMap from '../data/timeMap.json';
 import Modal from '../components/Modal.jsx';
+import Pagination from '../components/Pagination.jsx';
+import { SortTh, EmptyState } from '../components/common.jsx';
+import { sortByDir, WORK_DAYS } from '../utils/format.js';
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const empty = { teacherId: '', day: 'Sunday', version: 'JIDSC', className: '', subject: '', periodLabel: '', startTime: '08:00', endTime: '08:45', room: '' };
+const ALL_DAYS = [...WORK_DAYS, 'Friday', 'Saturday'];
+const DAY_ORDER = Object.fromEntries(ALL_DAYS.map((d, i) => [d, i]));
+
+const SHIFT_LABELS = {
+  U: 'General / Unshifted (U)',
+  M: 'Morning shift (M)',
+  D: 'Day shift (D)',
+};
+
+function inferShift(startTime, endTime) {
+  for (const sh of ['M', 'D', 'U']) {
+    for (const p of Object.keys(timeMap[sh])) {
+      if (timeMap[sh][p][0] === startTime && timeMap[sh][p][1] === endTime) return sh;
+    }
+  }
+  return 'U';
+}
+
+function inferPeriod(startTime, endTime) {
+  for (const sh of ['M', 'D', 'U']) {
+    for (const p of Object.keys(timeMap[sh])) {
+      if (timeMap[sh][p][0] === startTime && timeMap[sh][p][1] === endTime) return p;
+    }
+  }
+  return '1';
+}
 
 export default function Routines() {
-  const [slots, setSlots] = useState([]);
+  const [routines, setRoutines] = useState([]);
   const [teachers, setTeachers] = useState([]);
-  const [filters, setFilters] = useState({ day: '', version: '' });
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState(empty);
-  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const load = () => Promise.all([
-    api.routines.list(filters),
-    api.teachers.list(),
-  ]).then(([r, t]) => { setSlots(r); setTeachers(t); }).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, [filters.day, filters.version]);
+  const [search, setSearch] = useState('');
+  const [dayFilter, setDayFilter] = useState('ALL');
+  const [versionFilter, setVersionFilter] = useState('ALL');
+  const [teacherFilter, setTeacherFilter] = useState('ALL');
+  const [sort, setSort] = useState({ key: 'day', dir: 'asc' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(30);
+  const [modal, setModal] = useState(null);
 
-  const tmap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
+  const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
 
-  const openNew = () => { setEditing(null); setForm(empty); setErr(''); setOpen(true); };
-  const openEdit = (r) => {
-    setEditing(r.id);
-    setForm({
-      teacherId: r.teacherId, day: r.day, version: r.version, className: r.className,
-      subject: r.subject, periodLabel: r.periodLabel || '', startTime: r.startTime,
-      endTime: r.endTime, room: r.room || '',
-    });
-    setErr(''); setOpen(true);
-  };
-
-  const save = async (e) => {
-    e.preventDefault(); setErr('');
-    if (!form.teacherId || !form.className || !form.subject || !form.startTime || !form.endTime) {
-      return setErr('Teacher, class, subject and time are required');
-    }
-    if (form.startTime >= form.endTime) return setErr('Start time must be before end time');
+  const load = async () => {
+    setLoading(true);
+    setError('');
     try {
-      if (editing) await api.routines.update(editing, form);
-      else await api.routines.create(form);
-      setOpen(false); setEditing(null); setForm(empty); await load();
-    } catch (e) { setErr(e.message); }
+      const [r, t] = await Promise.all([api.routines.list(), api.teachers.list()]);
+      setRoutines(r);
+      setTeachers(t);
+    } catch (e) {
+      setError(e.message || 'Failed to load routines');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const remove = async (id) => {
-    if (!window.confirm('Delete this routine slot?')) return;
-    await api.routines.remove(id); await load();
+  useEffect(() => { load(); }, []);
+  useEffect(() => { setPage(1); }, [search, dayFilter, versionFilter, teacherFilter]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const base = routines.filter((r) => {
+      if (dayFilter !== 'ALL' && r.day !== dayFilter) return false;
+      if (versionFilter !== 'ALL' && r.version !== versionFilter) return false;
+      if (teacherFilter !== 'ALL' && r.teacherId !== teacherFilter) return false;
+      if (q) {
+        const t = teacherMap.get(r.teacherId);
+        const hay = `${t?.name || ''} ${t?.empId || ''} ${r.teacherName || ''} ${r.className} ${r.section || ''} ${r.subject} ${r.periodLabel || ''} ${r.room || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const getters = {
+      day: (r) => DAY_ORDER[r.day] ?? 99,
+      startTime: (r) => r.startTime,
+      teacher: (r) => teacherMap.get(r.teacherId)?.name || r.teacherName || r.teacherId,
+      className: (r) => r.className,
+      subject: (r) => r.subject,
+      periodLabel: (r) => r.periodLabel || '',
+      version: (r) => r.version,
+    };
+    const sorted = sortByDir(base, sort.key, sort.dir, getters[sort.key] || getters.day);
+    // Stable secondary sort for readability
+    if (sort.key === 'day' || sort.key === 'startTime') {
+      sorted.sort((a, b) => ((DAY_ORDER[a.day] ?? 99) - (DAY_ORDER[b.day] ?? 99)) || a.startTime.localeCompare(b.startTime) || a.className.localeCompare(b.className));
+    }
+    return sorted;
+  }, [routines, search, dayFilter, versionFilter, teacherFilter, sort, teacherMap]);
+
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const onSort = (key) => {
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
   };
+
+  const openCreate = () => {
+    const firstTeacher = teachers.find((t) => t.active) || teachers[0];
+    const [st, et] = timeMap.U['1'];
+    setModal({
+      mode: 'create',
+      id: null,
+      error: '',
+      saving: false,
+      form: {
+        teacherId: firstTeacher?.id || '',
+        day: 'Sunday',
+        version: 'NDMSC',
+        shift: 'U',
+        period: '1',
+        className: '',
+        section: '',
+        subject: firstTeacher?.subjects?.[0] || '',
+        startTime: st,
+        endTime: et,
+        room: '',
+      },
+    });
+  };
+
+  const openEdit = (r) => {
+    setModal({
+      mode: 'edit',
+      id: r.id,
+      error: '',
+      saving: false,
+      form: {
+        teacherId: r.teacherId,
+        day: r.day,
+        version: r.version || 'NDMSC',
+        shift: inferShift(r.startTime, r.endTime),
+        period: inferPeriod(r.startTime, r.endTime),
+        className: r.className || '',
+        section: r.section || '',
+        subject: r.subject || '',
+        startTime: r.startTime,
+        endTime: r.endTime,
+        room: r.room || '',
+      },
+    });
+  };
+
+  const updateForm = (patch, { refillTimes = false, teacherChanged = false } = {}) => {
+    setModal((m) => {
+      if (!m) return m;
+      const form = { ...m.form, ...patch };
+      if (refillTimes) {
+        const pair = timeMap[form.shift]?.[form.period] || ['09:00', '09:40'];
+        form.startTime = pair[0];
+        form.endTime = pair[1];
+      }
+      if (teacherChanged) {
+        const t = teacherMap.get(form.teacherId);
+        if (t?.subjects?.length) form.subject = t.subjects[0];
+      }
+      return { ...m, form };
+    });
+  };
+
+  const saveSlot = async () => {
+    const { mode, id, form } = modal;
+    const payload = {
+      teacherId: form.teacherId,
+      day: form.day,
+      version: form.version.trim(),
+      className: form.className.trim(),
+      section: form.section.trim(),
+      subject: form.subject.trim(),
+      periodLabel: `Period ${form.period}`,
+      startTime: form.startTime,
+      endTime: form.endTime,
+      room: form.room.trim(),
+    };
+    setModal((m) => ({ ...m, saving: true, error: '' }));
+    try {
+      if (mode === 'create') await api.routines.create(payload);
+      else await api.routines.update(id, payload);
+      setModal(null);
+      await load();
+    } catch (e) {
+      setModal((m) => ({ ...m, saving: false, error: e.message || 'Could not save routine slot' }));
+    }
+  };
+
+  const removeSlot = async (r) => {
+    if (!window.confirm(`Delete routine slot ${r.day} Period ${r.periodLabel} class ${r.className} (${r.startTime}–${r.endTime})?`)) return;
+    try {
+      await api.routines.remove(r.id);
+      setRoutines((prev) => prev.filter((x) => x.id !== r.id));
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const sortedTeachers = useMemo(
+    () => [...teachers].sort((a, b) => (a.active === b.active ? a.name.localeCompare(b.name) : a.active ? -1 : 1)),
+    [teachers]
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Filter size={16} className="text-slate-500" />
-          <select className="input w-auto" value={filters.day} onChange={(e) => setFilters({ ...filters, day: e.target.value })}>
-            <option value="">All days</option>{DAYS.map((d) => <option key={d}>{d}</option>)}
-          </select>
-          <select className="input w-auto" value={filters.version} onChange={(e) => setFilters({ ...filters, version: e.target.value })}>
-            <option value="">All versions</option><option>JIDSC</option><option>NDMSC</option>
-          </select>
-          <span className="pill">{slots.length} slots</span>
+    <div className="space-y-4">
+      {error && (
+        <div className="alert-error justify-between">
+          <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>
+          <button type="button" className="text-red-300 hover:text-white" onClick={() => setError('')}><X className="h-4 w-4" /></button>
         </div>
-        <button className="btn-primary" onClick={openNew}><Plus size={17} /> Add slot</button>
-      </div>
-      {err && <div className="alert-error">{err}</div>}
+      )}
 
-      <div className="card overflow-hidden">
+      <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="section-title">Routine slots</h2>
-            <p className="muted mt-1">Actual start and end times drive conflict checks</p>
+            <h2 className="section-title">Class routines ({routines.length} slots)</h2>
+            <p className="muted mt-0.5 text-xs">NDMSC & JIDSC schedules imported from the workbook. Period times follow the Morning (M), Day (D), and General (U) time maps.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" onClick={load} disabled={loading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+            <button type="button" className="btn-primary" onClick={openCreate} disabled={!teachers.length}>
+              <Plus className="h-4 w-4" /> Add slot
+            </button>
           </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <input className="input !pl-9" placeholder="Search teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <select className="input" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}>
+            <option value="ALL">All days</option>
+            {ALL_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <select className="input" value={versionFilter} onChange={(e) => setVersionFilter(e.target.value)}>
+            <option value="ALL">All versions (NDMSC & JIDSC)</option>
+            <option value="NDMSC">NDMSC</option>
+            <option value="JIDSC">JIDSC</option>
+          </select>
+          <select className="input" value={teacherFilter} onChange={(e) => setTeacherFilter(e.target.value)}>
+            <option value="ALL">All teachers</option>
+            {sortedTeachers.map((t) => <option key={t.id} value={t.id}>{t.empId ? `${t.empId} · ` : ''}{t.name}</option>)}
+          </select>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="data-table">
-            <thead><tr>
-              <th className="table-th">Day</th><th className="table-th">Version</th><th className="table-th">Teacher</th><th className="table-th">Class</th><th className="table-th">Subject</th><th className="table-th">Period</th><th className="table-th">Actual time</th><th className="table-th text-right">Action</th>
-            </tr></thead>
+            <thead>
+              <tr>
+                <SortTh label="Teacher" sortKey="teacher" sort={sort} onSort={onSort} />
+                <SortTh label="Version" sortKey="version" sort={sort} onSort={onSort} />
+                <SortTh label="Day" sortKey="day" sort={sort} onSort={onSort} />
+                <SortTh label="Period" sortKey="periodLabel" sort={sort} onSort={onSort} />
+                <SortTh label="Class" sortKey="className" sort={sort} onSort={onSort} />
+                <SortTh label="Subject" sortKey="subject" sort={sort} onSort={onSort} />
+                <SortTh label="Time" sortKey="startTime" sort={sort} onSort={onSort} />
+                <th className="table-th">Room</th>
+                <th className="table-th text-right">Actions</th>
+              </tr>
+            </thead>
             <tbody>
-              {slots.map((r) => (
-                <tr key={r.id}>
-                  <td className="table-td text-slate-400">{r.day}</td>
-                  <td className="table-td"><span className={`badge ${r.version === 'JIDSC' ? 'bg-blue-900/20 text-blue-400 ring-1 ring-inset ring-blue-700/30' : 'bg-violet-900/20 text-violet-400 ring-1 ring-inset ring-violet-700/30'}`}>{r.version}</span></td>
-                  <td className="table-td font-medium">{tmap.get(r.teacherId)?.name || r.teacherName || r.teacherId}</td>
-                  <td className="table-td">{r.className}</td>
-                  <td className="table-td">{r.subject}</td>
-                  <td className="table-td text-slate-400">{r.periodLabel || '—'}</td>
-                  <td className="table-td font-mono text-sm">{r.startTime}–{r.endTime}</td>
-                  <td className="table-td">
-                    <div className="flex justify-end gap-1">
-                      <button className="icon-btn" title="Edit" onClick={() => openEdit(r)}><Pencil size={17} /></button>
-                      <button className="icon-btn hover:border-red-900/50 hover:bg-red-900/10 hover:text-red-400" title="Delete" onClick={() => remove(r.id)}><Trash2 size={17} /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {slots.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-8">No routine slots match these filters.</td></tr>}
+              {paged.length === 0 ? (
+                <EmptyState colSpan={9} title={loading ? 'Loading routines…' : 'No routine slots found'} />
+              ) : paged.map((r) => {
+                const t = teacherMap.get(r.teacherId);
+                return (
+                  <tr key={r.id}>
+                    <td className="table-td">
+                      <div className="font-semibold text-slate-100">{t?.name || r.teacherName || r.teacherId}</div>
+                      {t?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {t.empId}</div>}
+                    </td>
+                    <td className="table-td">
+                      <span className={`badge ${r.version === 'NDMSC' ? 'bg-blue-950/60 text-blue-300 ring-1 ring-inset ring-blue-800/40' : 'bg-violet-950/60 text-violet-300 ring-1 ring-inset ring-violet-800/40'}`}>
+                        {r.version}
+                      </span>
+                    </td>
+                    <td className="table-td text-xs font-medium">{r.day}</td>
+                    <td className="table-td text-xs text-slate-400">{r.periodLabel || '—'}</td>
+                    <td className="table-td font-semibold text-slate-100">{r.className}{r.section ? ` · ${r.section}` : ''}</td>
+                    <td className="table-td text-xs">{r.subject}</td>
+                    <td className="table-td font-mono text-xs text-slate-200">{r.startTime}–{r.endTime}</td>
+                    <td className="table-td text-xs text-slate-400">{r.room || '—'}</td>
+                    <td className="table-td">
+                      <div className="flex items-center justify-end gap-1">
+                        <button type="button" className="icon-btn" title="Edit slot" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" /></button>
+                        <button type="button" className="icon-btn hover:!text-red-300" title="Delete slot" onClick={() => removeSlot(r)}><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
+        <Pagination page={page} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} pageSizeOptions={[30, 60, 120, 250]} />
       </div>
 
-      <Modal open={open} title={editing ? 'Edit routine slot' : 'Add routine slot'} onClose={() => setOpen(false)} width="max-w-2xl">
-        <form onSubmit={save} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className="label">Teacher</label>
-              <select className="input" value={form.teacherId} onChange={(e) => setForm({ ...form, teacherId: e.target.value })}>
-                <option value="">Select teacher</option>{teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      <Modal
+        open={Boolean(modal)}
+        onClose={() => setModal(null)}
+        title={modal?.mode === 'create' ? 'Add routine slot' : 'Edit routine slot'}
+        subtitle="Selecting a shift and period fills its bell times automatically — you can still adjust times manually."
+        footer={modal && (
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setModal(null)} disabled={modal.saving}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={saveSlot} disabled={modal.saving}>{modal.saving ? 'Saving…' : 'Save slot'}</button>
+          </>
+        )}
+      >
+        {modal && (
+          <div className="space-y-4">
+            {modal.error && <div className="alert-error">{modal.error}</div>}
+            <div>
+              <label className="label">Teacher *</label>
+              <select className="input" value={modal.form.teacherId} onChange={(e) => updateForm({ teacherId: e.target.value }, { teacherChanged: true })}>
+                {sortedTeachers.map((t) => (
+                  <option key={t.id} value={t.id}>{t.empId ? `${t.empId} · ` : ''}{t.name}{!t.active ? ' (inactive)' : ''}</option>
+                ))}
               </select>
             </div>
-            <div><label className="label">Day</label>
-              <select className="input" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })}>{DAYS.map((d) => <option key={d}>{d}</option>)}</select>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div>
+                <label className="label">Day *</label>
+                <select className="input" value={modal.form.day} onChange={(e) => updateForm({ day: e.target.value })}>
+                  {ALL_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Version *</label>
+                <select className="input" value={modal.form.version} onChange={(e) => updateForm({ version: e.target.value })}>
+                  <option value="NDMSC">NDMSC</option>
+                  <option value="JIDSC">JIDSC</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Shift</label>
+                <select className="input" value={modal.form.shift} onChange={(e) => updateForm({ shift: e.target.value }, { refillTimes: true })}>
+                  {Object.entries(SHIFT_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Period</label>
+                <select className="input" value={modal.form.period} onChange={(e) => updateForm({ period: e.target.value }, { refillTimes: true })}>
+                  {[1, 2, 3, 4, 5, 6, 7].map((p) => <option key={p} value={String(p)}>Period {p}</option>)}
+                </select>
+              </div>
             </div>
-            <div><label className="label">Version</label>
-              <select className="input" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })}><option>JIDSC</option><option>NDMSC</option></select>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="label">Start time *</label>
+                <input type="time" className="input" value={modal.form.startTime} onChange={(e) => updateForm({ startTime: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">End time *</label>
+                <input type="time" className="input" value={modal.form.endTime} onChange={(e) => updateForm({ endTime: e.target.value })} />
+              </div>
             </div>
-            <div><label className="label">Class</label><input className="input" value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })} /></div>
-            <div><label className="label">Subject</label><input className="input" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></div>
-            <div><label className="label">Period label</label><input className="input" value={form.periodLabel} onChange={(e) => setForm({ ...form, periodLabel: e.target.value })} placeholder="Period 1" /></div>
-            <div><label className="label">Start time</label><input type="time" className="input" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></div>
-            <div><label className="label">End time</label><input type="time" className="input" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="label">Class *</label>
+                <input className="input" placeholder="e.g. 7A, 10B, 3AB" value={modal.form.className} onChange={(e) => updateForm({ className: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Section (optional)</label>
+                <input className="input" value={modal.form.section} onChange={(e) => updateForm({ section: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Subject *</label>
+                <input className="input" list="routine-subjects" value={modal.form.subject} onChange={(e) => updateForm({ subject: e.target.value })} />
+                <datalist id="routine-subjects">
+                  {[...new Set(teachers.flatMap((t) => t.subjects || []))].sort().map((s) => <option key={s} value={s} />)}
+                </datalist>
+              </div>
+            </div>
+            <div>
+              <label className="label">Room (optional)</label>
+              <input className="input" value={modal.form.room} onChange={(e) => updateForm({ room: e.target.value })} />
+            </div>
           </div>
-          {err && <div className="alert-error">{err}</div>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn-primary">{editing ? 'Save changes' : 'Add slot'}</button>
-          </div>
-        </form>
+        )}
       </Modal>
     </div>
   );

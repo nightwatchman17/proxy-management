@@ -3,81 +3,98 @@
  *
  * The UI imports `repository` from here. When Firebase is configured
  * (VITE_FIREBASE_* env vars set), Firestore is used. Otherwise it falls
- * back to browser localStorage. A future Google Sheets/API adapter can
- * implement the same method names without touching pages, the scheduling
- * engine, or the validation rules.
+ * back to browser localStorage. Both adapters share pure domain helpers in
+ * `services/domain.js` so proxy counts, validation, and migrations behave identically.
  */
 import { isFirebaseConfigured } from '../firebase.js';
 import { repository as firebaseRepository } from './firebaseStore.js';
-import { readState, updateState, resetState, clone, uid } from './store.js';
+import { readState, updateState, resetState, clone } from './store.js';
 import { generateProxyPlan } from '../services/proxyEngine.js';
+import { buildTeacherDayLoad, validateCandidate, hasDuplicateActiveClassAssignment } from '../services/validation.js';
 import {
-  buildTeacherDayLoad,
-  validateCandidate,
-  assertValidManualAssignment,
-  teacherHasSubject,
-  classAssignmentKey,
-  hasDuplicateActiveClassAssignment,
-} from '../services/validation.js';
+  asArray,
+  str,
+  uid,
+  dayNameFromDate,
+  normalizeDay,
+  normalizeTeacher,
+  normalizeRoutine,
+  validateRoutine,
+  isValidTimeInterval,
+  assertUniqueEmpId,
+  computeTeacherStats,
+  planSaveAssignments,
+  recommendProxyForRow,
+  resolveAssignmentSlot,
+  buildDailyDashboard,
+} from '../services/domain.js';
 
-const asArray = (v) => (Array.isArray(v) ? v : []);
-const str = (v) => String(v ?? '').trim();
-const list = (v) => (Array.isArray(v) ? v : String(v || '').split(',').map(str).filter(Boolean));
+const maxLimit = (state) => (Number.isFinite(state.settings?.maxDailyClasses) ? state.settings.maxDailyClasses : 5);
 
-function dayNameFromDate(dateStr) {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
+function patchAssignmentRaw(id, patch) {
+  let updated = null;
+  updateState((draft) => {
+    const idx = draft.assignments.findIndex((a) => a.id === id);
+    if (idx === -1) return false;
+    const { _meta, ...cleanPatch } = patch;
+    updated = { ...draft.assignments[idx], ...cleanPatch, id, updatedAt: new Date().toISOString() };
+    draft.assignments[idx] = updated;
+  });
+  if (!updated) throw new Error('Assignment not found');
+  return clone(updated);
 }
 
-function normalizeDay(day) {
-  if (!day) return day;
-  const map = {
-    sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', tues: 'Tuesday', wed: 'Wednesday',
-    thu: 'Thursday', thur: 'Thursday', thurs: 'Thursday', fri: 'Friday', sat: 'Saturday',
-  };
-  const k = str(day).toLowerCase();
-  return map[k] || str(day).charAt(0).toUpperCase() + str(day).slice(1).toLowerCase();
+/** Raw insert used ONLY after planSaveAssignments validation (or internal persist). Never re-validates. */
+function persistMany(rows) {
+  const now = new Date().toISOString();
+  const entries = asArray(rows).map((a) => {
+    const { _meta, id: _dropId, ...rest } = a;
+    const hasProxy = Boolean(rest.proxyTeacherId);
+    return {
+      ...rest,
+      id: uid('as'),
+      proxyTeacherId: hasProxy ? rest.proxyTeacherId : null,
+      proxyTeacherName: hasProxy ? (rest.proxyTeacherName || null) : null,
+      status: ['ASSIGNED', 'APPROVED', 'UNASSIGNED'].includes(rest.status)
+        ? rest.status
+        : (hasProxy ? 'ASSIGNED' : 'UNASSIGNED'),
+      generatedAt: rest.generatedAt || now,
+      updatedAt: now,
+    };
+  });
+  if (entries.length) {
+    updateState((draft) => {
+      draft.assignments.push(...entries);
+    });
+  }
+  return clone(entries);
 }
 
-function normalizeTeacher(p, fallbackId) {
-  return {
-    id: p.id || fallbackId,
-    name: str(p.name),
-    subjects: list(p.subjects),
-    active: p.active !== false,
-    phone: str(p.phone),
-    email: str(p.email),
-    position: str(p.position),
-    maxDailyClasses: Number.isFinite(p.maxDailyClasses) ? p.maxDailyClasses : null,
-  };
+function teacherStatsFromState(state, date) {
+  const target = str(date) || new Date().toISOString().slice(0, 10);
+  return computeTeacherStats({
+    teachers: state.teachers,
+    routines: state.routines,
+    assignments: state.assignments,
+    absences: state.absences,
+    date: target,
+    maxDailyClasses: maxLimit(state),
+  });
 }
-
-function normalizeRoutine(p, fallbackId) {
-  return {
-    id: p.id || fallbackId,
-    teacherId: str(p.teacherId),
-    day: str(p.day),
-    version: str(p.version),
-    className: str(p.className),
-    section: str(p.section),
-    subject: str(p.subject),
-    periodLabel: str(p.periodLabel),
-    startTime: str(p.startTime),
-    endTime: str(p.endTime),
-    room: str(p.room),
-  };
-}
-
-/* -------------------- Collection adapters -------------------- */
 
 const teachers = {
   async list() { return clone(readState().teachers); },
   async get(id) { return clone(readState().teachers.find((t) => t.id === id) || null); },
+  async withStats(date) { return clone(teacherStatsFromState(readState(), date)); },
+  async listWithStats(date) { return this.withStats(date); },
 
   async create(payload) {
-    if (!str(payload.name)) throw new Error('Name is required');
+    if (!str(payload?.name)) throw new Error('Name is required');
     const teacher = normalizeTeacher(payload, uid('t'));
-    updateState((draft) => { draft.teachers.push(teacher); });
+    updateState((draft) => {
+      assertUniqueEmpId(draft.teachers, teacher.empId, teacher.id);
+      draft.teachers.push(teacher);
+    });
     return clone(teacher);
   },
 
@@ -85,11 +102,13 @@ const teachers = {
     let updated = null;
     updateState((draft) => {
       const idx = draft.teachers.findIndex((t) => t.id === id);
-      if (idx === -1) return false;
-      updated = normalizeTeacher({ ...draft.teachers[idx], ...patch, id }, id);
-      draft.teachers[idx] = updated;
+      if (idx === -1) throw new Error('Teacher not found');
+      const candidate = normalizeTeacher({ ...draft.teachers[idx], ...patch, id }, id);
+      if (!candidate.name) throw new Error('Name is required');
+      assertUniqueEmpId(draft.teachers, candidate.empId, id);
+      updated = candidate;
+      draft.teachers[idx] = candidate;
     });
-    if (!updated) throw new Error('Teacher not found');
     return clone(updated);
   },
 
@@ -107,7 +126,10 @@ const teachers = {
 const routines = {
   async list(filters = {}) {
     let items = readState().routines;
-    if (filters.day) items = items.filter((r) => r.day === filters.day);
+    if (filters.day) {
+      const day = normalizeDay(filters.day);
+      items = items.filter((r) => r.day === day);
+    }
     if (filters.version) items = items.filter((r) => r.version === filters.version);
     if (filters.teacherId) items = items.filter((r) => r.teacherId === filters.teacherId);
     return clone(items);
@@ -115,7 +137,13 @@ const routines = {
   async get(id) { return clone(readState().routines.find((r) => r.id === id) || null); },
 
   async create(payload) {
-    const slot = normalizeRoutine(payload, uid('r'));
+    const state = readState();
+    const teacher = state.teachers.find((t) => t.id === payload.teacherId);
+    if (!teacher) throw new Error('Please select a valid teacher');
+    const slot = normalizeRoutine(
+      { ...payload, teacherName: str(payload.teacherName) || teacher.name },
+      uid('r')
+    );
     validateRoutine(slot);
     updateState((draft) => { draft.routines.push(slot); });
     return clone(slot);
@@ -125,12 +153,16 @@ const routines = {
     let updated = null;
     updateState((draft) => {
       const idx = draft.routines.findIndex((r) => r.id === id);
-      if (idx === -1) return false;
-      updated = normalizeRoutine({ ...draft.routines[idx], ...patch, id }, id);
-      validateRoutine(updated);
-      draft.routines[idx] = updated;
+      if (idx === -1) throw new Error('Routine slot not found');
+      const merged = { ...draft.routines[idx], ...patch, id };
+      const teacher = draft.teachers.find((t) => t.id === merged.teacherId);
+      if (!teacher) throw new Error('Please select a valid teacher');
+      if (patch.teacherId && patch.teacherName === undefined) merged.teacherName = teacher.name;
+      const slot = normalizeRoutine(merged, id);
+      validateRoutine(slot);
+      updated = slot;
+      draft.routines[idx] = slot;
     });
-    if (!updated) throw new Error('Routine slot not found');
     return clone(updated);
   },
 
@@ -152,13 +184,6 @@ const routines = {
   },
 };
 
-function validateRoutine(r) {
-  for (const key of ['teacherId', 'day', 'version', 'className', 'subject', 'startTime', 'endTime']) {
-    if (!str(r[key])) throw new Error(`${key} is required`);
-  }
-  if (r.startTime >= r.endTime) throw new Error('startTime must be before endTime');
-}
-
 const absences = {
   async list(filters = {}) {
     let items = readState().absences;
@@ -167,16 +192,32 @@ const absences = {
     return clone(items).sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId));
   },
 
-  async set(date, teacherIds, reason = '') {
+  /**
+   * Reconcile the absence set for `date`:
+   * - keeps still-absent teachers' docs (and their reasons when `reason === undefined`)
+   * - deletes deselected absences
+   * - creates newly selected absences
+   */
+  async set(date, teacherIds, reason = undefined) {
     if (!date) throw new Error('date is required');
-    const saved = [];
+    const idList = [...new Set(asArray(teacherIds).map(str).filter(Boolean))];
+    const idSet = new Set(idList);
+    let saved = [];
     updateState((draft) => {
-      draft.absences = draft.absences.filter((a) => a.date !== date);
+      const existingForDate = draft.absences.filter((a) => a.date === date);
       const now = new Date().toISOString();
-      for (const teacherId of [...new Set(asArray(teacherIds))]) {
-        draft.absences.push({ id: uid('a'), date, teacherId, reason, createdAt: now });
+      const nextForDate = [];
+      for (const a of existingForDate) {
+        if (!idSet.has(a.teacherId)) continue;
+        nextForDate.push({ ...a, reason: reason !== undefined ? str(reason) : str(a.reason) });
       }
-      saved.push(...draft.absences.filter((a) => a.date === date));
+      const keptIds = new Set(nextForDate.map((a) => a.teacherId));
+      for (const teacherId of idList) {
+        if (keptIds.has(teacherId)) continue;
+        nextForDate.push({ id: uid('a'), date, teacherId, reason: reason !== undefined ? str(reason) : '', createdAt: now });
+      }
+      draft.absences = [...draft.absences.filter((a) => a.date !== date), ...nextForDate];
+      saved = nextForDate;
     });
     return clone(saved);
   },
@@ -184,7 +225,7 @@ const absences = {
   async add(date, teacherId, reason = '') {
     const existing = readState().absences.find((a) => a.date === date && a.teacherId === teacherId);
     if (existing) return clone(existing);
-    const entry = { id: uid('a'), date, teacherId, reason, createdAt: new Date().toISOString() };
+    const entry = { id: uid('a'), date, teacherId: str(teacherId), reason: reason === undefined ? '' : str(reason), createdAt: new Date().toISOString() };
     updateState((draft) => { draft.absences.push(entry); });
     return clone(entry);
   },
@@ -215,137 +256,178 @@ const assignments = {
   },
   async get(id) { return clone(readState().assignments.find((a) => a.id === id) || null); },
 
+  /** Validated batch create across one or more dates (atomic on any error). */
   async createMany(items) {
-    const now = new Date().toISOString();
-    const created = [];
-    updateState((draft) => {
-      for (const a of asArray(items)) {
-        const entry = {
-          ...a,
-          id: a.id || uid('as'),
-          status: a.status || (a.proxyTeacherId ? 'ASSIGNED' : 'UNASSIGNED'),
-          generatedAt: a.generatedAt || now,
-          updatedAt: now,
-        };
-        draft.assignments.push(entry);
-        created.push(entry);
-      }
-    });
-    return clone(created);
+    const rows = asArray(items);
+    if (rows.some((a) => !str(a?.date))) throw new Error('date is required for every assignment');
+    if (!rows.length) return [];
+    const state = readState();
+    const byDate = new Map();
+    for (const a of rows) {
+      if (!byDate.has(a.date)) byDate.set(a.date, []);
+      byDate.get(a.date).push(a);
+    }
+    const toCreate = [];
+    const errors = [];
+    for (const [date, group] of byDate.entries()) {
+      const plan = planSaveAssignments({
+        date,
+        items: group,
+        teachers: state.teachers,
+        routines: state.routines,
+        absences: state.absences,
+        assignments: state.assignments,
+        maxDailyClasses: maxLimit(state),
+      });
+      toCreate.push(...plan.toCreate);
+      errors.push(...plan.errors);
+    }
+    if (errors.length) {
+      const err = new Error('Some assignments failed validation');
+      err.errors = errors;
+      throw err;
+    }
+    return persistMany(toCreate);
   },
 
-  /** Validated manual override / approve / cancel. */
-  async update(id, patch) {
+  /** Validated manual override / approve / cancel. Patches the same record id in place. */
+  async update(id, patch = {}) {
     const state = readState();
     const existing = state.assignments.find((a) => a.id === id);
     if (!existing) throw new Error('Assignment not found');
 
-    const nextPatch = { ...patch };
-    const nextStatus = nextPatch.status || existing.status;
-    const nextProxyId = nextPatch.proxyTeacherId !== undefined
-      ? nextPatch.proxyTeacherId
-      : existing.proxyTeacherId;
+    const merged = { ...existing, ...patch, id, date: existing.date };
+    if (existing.status === 'CANCELLED' && patch.status === undefined && patch.proxyTeacherId !== undefined) {
+      merged.status = patch.proxyTeacherId ? 'ASSIGNED' : 'UNASSIGNED';
+    }
+    const nextStatus = merged.status || existing.status;
+    const nextProxyId = merged.proxyTeacherId;
 
-    if (nextStatus !== 'CANCELLED' && hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
-      throw new Error('Another active assignment already exists for this class/date');
+    if (nextStatus !== 'CANCELLED' && hasDuplicateActiveClassAssignment(state.assignments, merged, id)) {
+      throw new Error(`Class ${merged.className} already has another active assignment on ${existing.date}`);
     }
 
     if (nextStatus === 'CANCELLED') {
-      nextPatch.status = 'CANCELLED';
-      return patchRaw(id, nextPatch);
+      return patchAssignmentRaw(id, { status: 'CANCELLED' });
     }
 
-    if (nextProxyId) {
+    const needsProxyValidation = Boolean(nextProxyId) && (
+      (patch.proxyTeacherId !== undefined && patch.proxyTeacherId !== existing.proxyTeacherId)
+      || patch.startTime !== undefined
+      || patch.endTime !== undefined
+      || patch.subject !== undefined
+      || existing.status === 'CANCELLED'
+    );
+
+    if (needsProxyValidation) {
       const teacher = state.teachers.find((t) => t.id === nextProxyId);
       if (!teacher) throw new Error('Proxy teacher not found');
-      const slot = state.routines.find((r) => r.id === existing.routineSlotId) || {
-        id: existing.routineSlotId,
-        teacherId: existing.absentTeacherId,
-        day: dayNameFromDate(existing.date),
-        startTime: existing.startTime,
-        endTime: existing.endTime,
-        className: existing.className,
-        subject: existing.subject,
-      };
-      const day = slot.day || dayNameFromDate(existing.date);
-      const dayRoutines = state.routines.filter((r) => r.day === day);
+      if (!isValidTimeInterval(merged.startTime, merged.endTime)) {
+        throw new Error(`Invalid time interval ${merged.startTime}-${merged.endTime}`);
+      }
+      const slot = resolveAssignmentSlot(merged, state.routines, existing.date);
       const absentTeacherIds = new Set(state.absences.filter((a) => a.date === existing.date).map((a) => a.teacherId));
       absentTeacherIds.add(existing.absentTeacherId);
       const loadMap = buildTeacherDayLoad({
         date: existing.date,
-        routines: dayRoutines,
+        routines: state.routines.filter((r) => r.day === slot.day),
         assignments: state.assignments,
       });
-
-      assertValidManualAssignment({
+      const v = validateCandidate({
         candidate: teacher,
         slot,
         date: existing.date,
         absentTeacherIds,
         loadMap,
-        maxDailyClasses: state.settings.maxDailyClasses,
-        ignoreAssignmentId: existing.id,
+        maxDailyClasses: maxLimit(state),
+        ignoreAssignmentId: id,
       });
-
-      nextPatch.proxyTeacherName = teacher.name;
-      nextPatch.status = nextStatus === 'APPROVED' ? 'APPROVED' : 'ASSIGNED';
-    } else {
-      nextPatch.proxyTeacherId = null;
-      nextPatch.proxyTeacherName = null;
-      nextPatch.status = 'UNASSIGNED';
+      if (!v.ok) {
+        const err = new Error(`Cannot assign ${teacher.name}: ${v.reasons.join('; ')}`);
+        err.reasons = v.reasons;
+        throw err;
+      }
     }
-    return patchRaw(id, nextPatch);
+
+    if (nextProxyId) {
+      const teacher = state.teachers.find((t) => t.id === nextProxyId);
+      if (!teacher) throw new Error('Proxy teacher not found');
+      const nextPatch = {
+        proxyTeacherId: teacher.id,
+        proxyTeacherName: teacher.name,
+        status: nextStatus === 'APPROVED' ? 'APPROVED' : 'ASSIGNED',
+      };
+      if (patch.startTime !== undefined) nextPatch.startTime = str(merged.startTime);
+      if (patch.endTime !== undefined) nextPatch.endTime = str(merged.endTime);
+      if (patch.subject !== undefined) nextPatch.subject = str(merged.subject);
+      if (patch.note !== undefined) nextPatch.note = str(patch.note);
+      return patchAssignmentRaw(id, nextPatch);
+    }
+
+    const nextPatch = {
+      proxyTeacherId: null,
+      proxyTeacherName: null,
+      status: 'UNASSIGNED',
+    };
+    if (patch.note !== undefined) nextPatch.note = str(patch.note);
+    return patchAssignmentRaw(id, nextPatch);
   },
 
+  /** Re-picks the best proxy for an existing assignment in place (no new row, no self-conflict). */
   async regenerate(id) {
     const state = readState();
     const existing = state.assignments.find((a) => a.id === id);
     if (!existing) throw new Error('Assignment not found');
-    const slot = state.routines.find((r) => r.id === existing.routineSlotId);
-    if (!slot) throw new Error('Original routine slot not found');
-
-    const day = dayNameFromDate(existing.date);
-    const absentTeacherIds = new Set(state.absences.filter((a) => a.date === existing.date).map((a) => a.teacherId));
-    absentTeacherIds.add(existing.absentTeacherId);
-    const loadMap = buildTeacherDayLoad({
+    if (hasDuplicateActiveClassAssignment(state.assignments, { ...existing, date: existing.date }, id)) {
+      throw new Error(`Class ${existing.className} already has another active assignment on ${existing.date}`);
+    }
+    const slot = resolveAssignmentSlot(existing, state.routines, existing.date);
+    const chosen = recommendProxyForRow({
       date: existing.date,
-      routines: state.routines.filter((r) => r.day === day),
+      slot,
+      teachers: state.teachers,
+      routines: state.routines,
       assignments: state.assignments,
+      absences: state.absences,
+      maxDailyClasses: maxLimit(state),
+      ignoreAssignmentId: id,
     });
-
-    if (hasDuplicateActiveClassAssignment(state.assignments, existing, existing.id)) {
-      throw new Error('Another active assignment already exists for this class/date');
-    }
-
-    const candidates = [];
-    for (const candidate of state.teachers.filter((t) => t.active)) {
-      const v = validateCandidate({
-        candidate,
-        slot,
-        date: existing.date,
-        absentTeacherIds,
-        loadMap,
-        maxDailyClasses: state.settings.maxDailyClasses,
-        ignoreAssignmentId: existing.id,
-      });
-      if (!v.ok) continue;
-      const entry = loadMap.get(candidate.id) || { regular: [], proxies: [] };
-      candidates.push({
-        candidate,
-        subjectMatch: teacherHasSubject(candidate, slot.subject) ? 1 : 0,
-        load: (entry.regular?.length || 0) + (entry.proxies?.filter((p) => p.status !== 'CANCELLED' && p.id !== existing.id).length || 0),
-        name: String(candidate.name || '').toLowerCase(),
-        id: String(candidate.id),
-      });
-    }
-    candidates.sort((a, b) => (b.subjectMatch - a.subjectMatch) || (a.load - b.load) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-    const chosen = candidates[0]?.candidate || null;
-
-    return patchRaw(id, {
+    return patchAssignmentRaw(id, {
       proxyTeacherId: chosen ? chosen.id : null,
       proxyTeacherName: chosen ? chosen.name : null,
       status: chosen ? 'ASSIGNED' : 'UNASSIGNED',
       note: chosen ? 'Regenerated' : 'No eligible teacher available (regenerated).',
+    });
+  },
+
+  /** Re-picks a proxy for an unsaved staged row, respecting other staged rows' proxies and time slots. */
+  async previewRow(date, row, stagedRows = []) {
+    const state = readState();
+    const slot = resolveAssignmentSlot(row, state.routines, date);
+    if (!isValidTimeInterval(slot.startTime, slot.endTime)) {
+      throw new Error(`Invalid row time interval ${slot.startTime}-${slot.endTime}`);
+    }
+    const chosen = recommendProxyForRow({
+      date,
+      slot,
+      teachers: state.teachers,
+      routines: state.routines,
+      assignments: state.assignments,
+      absences: state.absences,
+      maxDailyClasses: maxLimit(state),
+      stagedRows,
+      currentStagedId: row.id || null,
+    });
+    const { _meta, ...restRow } = row;
+    const id = str(row.id).startsWith('plan_') ? row.id : uid('plan');
+    return clone({
+      ...restRow,
+      id,
+      date,
+      proxyTeacherId: chosen ? chosen.id : null,
+      proxyTeacherName: chosen ? chosen.name : null,
+      status: chosen ? 'ASSIGNED' : 'UNASSIGNED',
+      note: chosen ? '' : 'No eligible teacher available (constraints: absence/limit/time/active).',
     });
   },
 
@@ -355,94 +437,44 @@ const assignments = {
     ) || null);
   },
 
-  /** Generate a plan and persist only the absence set. */
+  /** Sync absences (preserving per-teacher reasons) and return a fresh unsaved plan with plan_* ids. */
   async generate(date, absentTeacherIds) {
     if (!date) throw new Error('date is required');
-    const priorReason = readState().absences.find((a) => a.date === date)?.reason || '';
-    await absences.set(date, absentTeacherIds, priorReason);
+    await absences.set(date, asArray(absentTeacherIds), undefined);
     const state = readState();
     const plan = generateProxyPlan({
       date,
-      day: normalizeDay(dayNameFromDate(date)),
+      day: dayNameFromDate(date),
       teachers: state.teachers,
       routines: state.routines,
       absentTeacherIds: asArray(absentTeacherIds),
       existingAssignments: state.assignments,
-      maxDailyClasses: state.settings.maxDailyClasses,
+      maxDailyClasses: maxLimit(state),
     });
-    plan.assignments = plan.assignments.map((a) => ({ ...a, id: a.id || uid('plan') }));
+    plan.assignments = plan.assignments.map((a) => ({ ...a, id: uid('plan') }));
     return clone(plan);
   },
 
-  /** Validate every row with the shared rules, then persist. */
+  /** Validate every row atomically with shared rules, then persist with fresh as_* ids. */
   async save(date, items) {
     if (!date) throw new Error('date is required');
     if (!asArray(items).length) throw new Error('assignments array is required');
-
     const state = readState();
-    const day = dayNameFromDate(date);
-    const teachersById = new Map(state.teachers.map((t) => [t.id, t]));
-    const routinesById = new Map(state.routines.map((r) => [r.id, r]));
-    const absentTeacherIds = new Set(state.absences.filter((a) => a.date === date).map((a) => a.teacherId));
-    const loadMap = buildTeacherDayLoad({
+    const plan = planSaveAssignments({
       date,
-      routines: state.routines.filter((r) => r.day === day),
+      items,
+      teachers: state.teachers,
+      routines: state.routines,
+      absences: state.absences,
       assignments: state.assignments,
+      maxDailyClasses: maxLimit(state),
     });
-    const activeForDate = state.assignments.filter((a) => a.date === date && a.status !== 'CANCELLED');
-    const usedSlots = new Set(activeForDate.map((a) => a.routineSlotId));
-    const usedClassKeys = new Set(activeForDate.map((a) => classAssignmentKey(a)));
-
-    const toCreate = [];
-    const errors = [];
-
-    for (const a of asArray(items)) {
-      const slot = routinesById.get(a.routineSlotId);
-      if (!slot) { errors.push({ routineSlotId: a.routineSlotId, error: 'Routine slot not found' }); continue; }
-      if (usedSlots.has(slot.id)) {
-        errors.push({ routineSlotId: slot.id, error: 'Assignment already exists for this slot/date' });
-        continue;
-      }
-      usedSlots.add(slot.id);
-
-      if (a.proxyTeacherId) {
-        const candidate = teachersById.get(a.proxyTeacherId);
-        if (!candidate) { errors.push({ routineSlotId: slot.id, error: `Proxy teacher ${a.proxyTeacherId} not found` }); continue; }
-        const v = validateCandidate({
-          candidate, slot, date, absentTeacherIds, loadMap,
-          maxDailyClasses: state.settings.maxDailyClasses,
-        });
-        if (!v.ok) { errors.push({ routineSlotId: slot.id, error: 'Validation failed', reasons: v.reasons }); continue; }
-        if (!loadMap.has(candidate.id)) loadMap.set(candidate.id, { regular: [], proxies: [] });
-        loadMap.get(candidate.id).proxies.push({ ...a, status: a.status || 'ASSIGNED' });
-      }
-
-      const hasProxy = Boolean(a.proxyTeacherId);
-      toCreate.push({
-        date,
-        routineSlotId: slot.id,
-        absentTeacherId: slot.teacherId,
-        absentTeacherName: teachersById.get(slot.teacherId)?.name || a.absentTeacherName || slot.teacherId,
-        className: slot.className,
-        section: slot.section || '',
-        subject: slot.subject,
-        periodLabel: slot.periodLabel || '',
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        version: slot.version || '',
-        proxyTeacherId: hasProxy ? a.proxyTeacherId : null,
-        proxyTeacherName: hasProxy ? (teachersById.get(a.proxyTeacherId)?.name || a.proxyTeacherName || null) : null,
-        status: a.status || (hasProxy ? 'ASSIGNED' : 'UNASSIGNED'),
-        note: a.note || '',
-      });
-    }
-
-    if (errors.length) {
-      const err = new Error('Some assignments failed validation');
-      err.errors = errors;
+    if (plan.errors.length) {
+      const err = new Error(`Cannot save — ${plan.errors.length} row(s) have conflicts. Nothing was saved. Review the conflicts listed below.`);
+      err.errors = plan.errors;
       throw err;
     }
-    return assignments.createMany(toCreate);
+    return persistMany(plan.toCreate);
   },
 
   async removeByDate(date) {
@@ -456,60 +488,17 @@ const assignments = {
   },
 };
 
-async function patchRaw(id, patch) {
-  let updated = null;
-  updateState((draft) => {
-    const idx = draft.assignments.findIndex((a) => a.id === id);
-    if (idx === -1) return false;
-    updated = { ...draft.assignments[idx], ...patch, id: draft.assignments[idx].id, updatedAt: new Date().toISOString() };
-    draft.assignments[idx] = updated;
-  });
-  if (!updated) throw new Error('Assignment not found');
-  return clone(updated);
-}
-
 const dashboard = {
   async daily(date) {
     const state = readState();
-    const target = date || new Date().toISOString().slice(0, 10);
-    const currentAbsences = state.absences.filter((a) => a.date === target);
-    const currentAssignments = state.assignments.filter((a) => a.date === target);
-    const byStatus = {};
-    for (const a of currentAssignments) byStatus[a.status] = (byStatus[a.status] || 0) + 1;
-
-    const load = new Map();
-    for (const r of state.routines) {
-      if (!load.has(r.teacherId)) load.set(r.teacherId, { regular: 0, proxy: 0 });
-      load.get(r.teacherId).regular += 1;
-    }
-    for (const a of currentAssignments) {
-      if (!a.proxyTeacherId || a.status === 'CANCELLED') continue;
-      if (!load.has(a.proxyTeacherId)) load.set(a.proxyTeacherId, { regular: 0, proxy: 0 });
-      load.get(a.proxyTeacherId).proxy += 1;
-    }
-    const tmap = new Map(state.teachers.map((t) => [t.id, t]));
-    const busiest = [...load.entries()]
-      .map(([teacherId, v]) => ({
-        teacherId,
-        name: tmap.get(teacherId)?.name || teacherId,
-        total: v.regular + v.proxy,
-        regular: v.regular,
-        proxy: v.proxy,
-      }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5);
-
-    return {
-      date: target,
-      totalTeachers: state.teachers.length,
-      activeTeachers: state.teachers.filter((t) => t.active).length,
-      absentTeachers: currentAbsences.length,
-      routines: state.routines.length,
-      assignments: currentAssignments.length,
-      byStatus,
-      busiest,
-      recentAbsences: currentAbsences.map((a) => ({ ...a, teacherName: tmap.get(a.teacherId)?.name || a.teacherId })),
-    };
+    return clone(buildDailyDashboard({
+      teachers: state.teachers,
+      routines: state.routines,
+      assignments: state.assignments,
+      absences: state.absences,
+      maxDailyClasses: maxLimit(state),
+      date,
+    }));
   },
 };
 

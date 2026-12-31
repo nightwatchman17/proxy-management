@@ -9,8 +9,7 @@
   }
 
   body {
-    @apply text-slate-200 antialiased;
-    background-color: #111827;
+    @apply bg-[#0f172a] text-slate-200 antialiased;
     line-height: 1.5;
     min-height: 100vh;
   }
@@ -32,22 +31,38 @@
     color: #f1f5f9;
   }
 
-  input[type="date"]::-webkit-calendar-picker-indicator {
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
     filter: invert(0.85);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0f172a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-slate-700 bg-slate-800/60;
+    @apply rounded-xl border border-slate-800 bg-slate-900/70 shadow-soft;
   }
 
   .card-header {
-    @apply flex flex-col gap-3 border-b border-slate-800/50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between;
+    @apply flex flex-col gap-3 border-b border-slate-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between;
   }
 
   .section-title {
-    @apply text-xl font-semibold text-slate-100;
+    @apply text-base font-semibold text-slate-100 sm:text-lg;
   }
 
   .muted {
@@ -55,62 +70,62 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply btn bg-blue-600 text-white border border-transparent hover:bg-blue-500 focus:ring-blue-500/30;
+    @apply btn bg-blue-600 text-white shadow-sm hover:bg-blue-500 focus:ring-blue-500/40;
   }
 
   .btn-secondary {
-    @apply btn border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:border-slate-600 focus:ring-slate-500/30;
+    @apply btn border border-slate-700 bg-slate-800/90 text-slate-200 hover:border-slate-600 hover:bg-slate-700/80 focus:ring-slate-500/30;
   }
 
   .btn-danger {
-    @apply btn border border-red-900/50 bg-red-900/10 text-red-400 hover:bg-red-900/20 hover:border-red-700 focus:ring-red-500/20;
+    @apply btn border border-red-900/60 bg-red-950/40 text-red-300 hover:border-red-700 hover:bg-red-950/70 focus:ring-red-500/30;
   }
 
   .input {
-    @apply w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 placeholder:text-slate-500;
+    @apply w-full rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-2 text-sm text-slate-100 transition-colors placeholder:text-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500;
   }
 
   .label {
-    @apply mb-2 block text-sm font-semibold text-slate-300;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400;
   }
 
   .table-th {
-    @apply sticky top-0 z-10 whitespace-nowrap border border-slate-700 bg-slate-800 px-3 py-2 text-left text-xs font-semibold tracking-wider text-slate-300 uppercase;
+    @apply whitespace-nowrap border-b border-slate-700 bg-slate-800/95 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-300;
   }
 
   .table-td {
-    @apply border border-slate-700/50 px-3 py-2.5 align-middle text-sm text-slate-300;
+    @apply border-b border-slate-800/80 px-3 py-2.5 align-middle text-sm text-slate-300;
   }
 
   .data-table {
-    @apply w-full border-collapse border border-slate-700/50;
+    @apply w-full border-collapse text-left;
   }
 
   .data-table tbody tr {
-    @apply transition-colors hover:bg-slate-700/30;
+    @apply transition-colors hover:bg-slate-800/50;
   }
 
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
   }
 
   .icon-btn {
-    @apply inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-slate-200;
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-800/60 text-slate-400 transition-colors hover:border-slate-600 hover:bg-slate-700 hover:text-slate-100 disabled:opacity-40;
   }
 
   .alert-error {
-    @apply flex items-start gap-2 rounded-lg border border-red-700/50 bg-red-700/10 px-4 py-3 text-sm font-medium text-red-400;
+    @apply flex items-start gap-2.5 rounded-lg border border-red-800/60 bg-red-950/40 px-4 py-3 text-sm text-red-300;
   }
 
   .alert-success {
-    @apply rounded-lg border border-emerald-700/50 bg-emerald-700/10 px-4 py-3 text-sm font-medium text-emerald-400;
+    @apply rounded-lg border border-emerald-800/50 bg-emerald-950/30 px-4 py-3 text-sm font-medium text-emerald-300;
   }
 
   .pill {
-    @apply inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300;
   }
 }

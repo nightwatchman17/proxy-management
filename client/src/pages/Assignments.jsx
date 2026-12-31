@@ -1,248 +1,630 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Save, CheckCircle2, Pencil, AlertCircle, Sparkles } from 'lucide-react';
+import {
+  Sparkles, Save, Trash2, RefreshCw, Check, CheckCircle, RotateCw,
+  Pencil, Ban, Undo2, UserX, AlertCircle, Loader2, X, ArrowRight, Search,
+} from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import { EmptyState, LoadBar } from '../components/common.jsx';
+import { formatDateLabel, formatErrorList, teacherLabel, DAY_FROM_DATE } from '../utils/format.js';
 
-export default function Assignments({ date }) {
-  const [rows, setRows] = useState([]);
+const ensurePlanId = (row, idx = 0) => ({
+  ...row,
+  id: String(row.id || '').startsWith('plan_')
+    ? row.id
+    : `plan_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+  status: row.proxyTeacherId ? (row.status === 'APPROVED' ? 'APPROVED' : 'ASSIGNED') : 'UNASSIGNED',
+});
+
+export default function Assignments({ date, onNavigate, stagedByDate, setStagedByDate }) {
   const [saved, setSaved] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [absences, setAbsences] = useState([]);
-  const [workloads, setWorkloads] = useState(new Map());
-  const [summary, setSummary] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [editProxy, setEditProxy] = useState('');
-  const [err, setErr] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [dash, setDash] = useState(null);
 
-  const load = async () => {
-    setErr('');
-    try {
-      const [a, t, ab, dash] = await Promise.all([
-        api.assignments.list({ date }),
-        api.teachers.list(),
-        api.absences.list({ date }),
-        api.dashboard.daily(date),
-      ]);
-      const active = a.filter((x) => x.status !== 'CANCELLED');
-      setSaved(active); setRows(active); setTeachers(t); setAbsences(ab);
-      setWorkloads(new Map((dash.busiest || []).map((b) => [b.teacherId, b.total])));
-    } catch (e) { setErr(e.message); }
-  };
-  useEffect(() => { load(); }, [date]);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState(null);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState('');
+  const [lastSummary, setLastSummary] = useState(null);
 
-  const absentIds = useMemo(() => new Set(absences.map((a) => a.teacherId)), [absences]);
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [search, setSearch] = useState('');
 
-  const groupedRows = useMemo(() => {
-    const ordered = [...rows].sort((a, b) =>
-      String(a.absentTeacherName || '').localeCompare(String(b.absentTeacherName || '')) ||
-      String(a.startTime || '').localeCompare(String(b.startTime || '')) ||
-      String(a.className || '').localeCompare(String(b.className || ''))
-    );
-    const counts = new Map();
-    for (const r of ordered) {
-      const key = r.absentTeacherId || r.absentTeacherName;
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    let previous = null;
-    return ordered.map((r) => {
-      const key = r.absentTeacherId || r.absentTeacherName;
-      const groupStart = key !== previous;
-      previous = key;
-      return { ...r, groupStart, groupSize: counts.get(key) || 1 };
+  const [proxyModal, setProxyModal] = useState(null); // { kind, row, teacherId, error, saving }
+
+  const stagedRaw = stagedByDate[date] || [];
+  const staged = useMemo(() => stagedRaw.map((r, i) => ensurePlanId(r, i)), [stagedRaw]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setStaged = (updater) => {
+    setStagedByDate((prev) => {
+      const current = prev[date] || [];
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [date]: next };
     });
-  }, [rows]);
-
-  const generate = async () => {
-    setBusy(true); setErr(''); setNotice('');
-    try {
-      const plan = await api.assignments.generate(date, [...absentIds]);
-      setRows(plan.assignments);
-      setSummary(plan.summary);
-      const dup = plan.summary.skippedDuplicateClassCount || 0;
-      setNotice(plan.summary.affectedClassCount === 0
-        ? 'No classes found for absent teachers on this date (check the day/routine).'
-        : `Plan generated: ${plan.summary.assignedCount} assigned, ${plan.summary.unassignedCount} unassigned${dup ? ` · ${dup} duplicate class slot(s) skipped` : ''}.`);
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
-  const saveAll = async () => {
-    if (!rows.length) return setErr('Nothing to save. Generate a plan first.');
-    const unsaved = rows.filter((r) => String(r.id).startsWith('plan_'));
-    if (!unsaved.length) return setNotice('All rows are already saved.');
-    setBusy(true); setErr(''); setNotice('');
+  const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
+
+  const refreshAll = async () => {
+    const [a, t, ab, d] = await Promise.all([
+      api.assignments.list({ date }),
+      api.teachers.list(),
+      api.absences.list({ date }),
+      api.dashboard.daily(date),
+    ]);
+    setSaved(a);
+    setTeachers(t);
+    setAbsences(ab);
+    setDash(d);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      setSuccess('');
+      setLastSummary(null);
+      try {
+        const [a, t, ab, d] = await Promise.all([
+          api.assignments.list({ date }),
+          api.teachers.list(),
+          api.absences.list({ date }),
+          api.dashboard.daily(date),
+        ]);
+        if (!cancelled) {
+          setSaved(a); setTeachers(t); setAbsences(ab); setDash(d);
+        }
+      } catch (e) {
+        if (!cancelled) setError({ title: e.message || 'Failed to load assignments' });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [date]);
+
+  const day = dash?.day || DAY_FROM_DATE(date);
+
+  const activeSaved = useMemo(
+    () => saved.filter((a) => showCancelled || statusFilter === 'CANCELLED' || a.status !== 'CANCELLED'),
+    [saved, showCancelled, statusFilter]
+  );
+
+  const matchesRowFilter = (row) => {
+    if (statusFilter !== 'ALL' && row.status !== statusFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const absentT = teacherMap.get(row.absentTeacherId);
+    const proxyT = row.proxyTeacherId ? teacherMap.get(row.proxyTeacherId) : null;
+    const hay = `${row.absentTeacherName} ${absentT?.empId || ''} ${row.proxyTeacherName || ''} ${proxyT?.empId || ''} ${row.className} ${row.subject} ${row.note || ''}`.toLowerCase();
+    return hay.includes(q);
+  };
+
+  const filteredStaged = useMemo(() => staged.filter(matchesRowFilter), [staged, search, statusFilter, teacherMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filteredSaved = useMemo(() => activeSaved.filter(matchesRowFilter), [activeSaved, search, statusFilter, teacherMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Group by absent teacher for clean reading
+  const groupByAbsent = (rows) => {
+    const groups = [];
+    const idxMap = new Map();
+    for (const r of rows) {
+      const key = r.absentTeacherId || r.absentTeacherName;
+      if (!idxMap.has(key)) {
+        const t = teacherMap.get(r.absentTeacherId);
+        const g = { key, title: r.absentTeacherName || t?.name || 'Absent teacher', empId: t?.empId || '', rows: [] };
+        idxMap.set(key, g);
+        groups.push(g);
+      }
+      idxMap.get(key).rows.push(r);
+    }
+    return groups;
+  };
+
+  const stagedGroups = useMemo(() => groupByAbsent(filteredStaged), [filteredStaged, teacherMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  const savedGroups = useMemo(() => groupByAbsent(filteredSaved), [filteredSaved, teacherMap]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runWithBusy = async (key, fn) => {
+    setBusyKey(key);
+    setError(null);
+    setSuccess('');
     try {
-      const res = await api.assignments.save(date, unsaved);
-      setNotice(`Saved ${res.length} assignment(s).`);
-      await load();
+      await fn();
     } catch (e) {
-      setErr(e.errors?.length
-        ? `${e.message}: ${e.errors.map((x) => `${x.routineSlotId} (${(x.reasons || [x.error]).join(', ')})`).join('; ')}`
-        : e.message);
-    } finally { setBusy(false); }
+      setError(formatErrorList(e));
+    } finally {
+      setBusyKey(null);
+    }
   };
 
-  const approve = async (row) => {
-    setErr(''); setNotice('');
-    try {
-      if (String(row.id).startsWith('plan_')) {
-        setRows((prev) => prev.map((r) => r.id === row.id ? { ...r, status: 'APPROVED' } : r));
-        setNotice('Approval staged — click Save all to persist.');
-      } else {
-        const updated = await api.assignments.update(row.id, { status: 'APPROVED' });
-        setRows((prev) => prev.map((r) => r.id === row.id ? updated : r));
-        setSaved((prev) => prev.map((r) => r.id === row.id ? updated : r));
-        setNotice('Assignment approved.');
-      }
-    } catch (e) { setErr(e.message); }
+  const generate = () => runWithBusy('generate', async () => {
+    const freshAbs = await api.absences.list({ date });
+    const absentIds = freshAbs.map((a) => a.teacherId);
+    if (!absentIds.length) {
+      setError({ title: `No absences are saved for ${formatDateLabel(date)}. Mark absent teachers first, then generate proxies.` });
+      return;
+    }
+    if (staged.length > 0 && !window.confirm(`Replace the ${staged.length} current unsaved suggestions with a fresh plan? Saved assignments are not affected.`)) {
+      return;
+    }
+    const plan = await api.assignments.generate(date, absentIds);
+    const rows = (plan.assignments || []).map((r, i) => ensurePlanId(r, i));
+    setStaged(rows);
+    setLastSummary(plan.summary);
+    setAbsences(freshAbs);
+  });
+
+  const saveAll = () => runWithBusy('save', async () => {
+    const created = await api.assignments.save(date, staged);
+    setStagedByDate((prev) => ({ ...prev, [date]: [] }));
+    setLastSummary(null);
+    await refreshAll();
+    setSuccess(`Saved ${created.length} assignment${created.length === 1 ? '' : 's'} for ${formatDateLabel(date)}. Proxy counts now include them.`);
+  });
+
+  const discardStaged = () => {
+    if (!staged.length) return;
+    if (!window.confirm(`Discard ${staged.length} unsaved suggestion${staged.length === 1 ? '' : 's'} for ${formatDateLabel(date)}? Saved assignments are not affected.`)) return;
+    setStaged([]);
+    setLastSummary(null);
+    setSuccess('Discarded unsaved suggestions.');
   };
 
-  const regenerateRow = async (row) => {
-    setBusy(true); setErr(''); setNotice('');
-    try {
-      if (String(row.id).startsWith('plan_')) {
-        await generate();
-      } else {
-        const updated = await api.assignments.regenerate(row.id);
-        setRows((prev) => prev.map((r) => r.id === row.id ? updated : r));
-        setSaved((prev) => prev.map((r) => r.id === row.id ? updated : r));
-        setNotice('Suggestion regenerated with the shared validation rules.');
-      }
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  const regenerateStaged = (row) => runWithBusy(`staged-regen:${row.id}`, async () => {
+    const next = await api.assignments.previewRow(date, row, staged);
+    setStaged((prev) => prev.map((r) => (r.id === row.id ? ensurePlanId({ ...next, id: row.id }) : r)));
+  });
+
+  const toggleStagedApprove = (row) => {
+    if (!row.proxyTeacherId) return;
+    setStaged((prev) => prev.map((r) => (
+      r.id === row.id ? { ...r, status: r.status === 'APPROVED' ? 'ASSIGNED' : 'APPROVED' } : r
+    )));
   };
 
-  const openEdit = (row) => { setEditing(row); setEditProxy(row.proxyTeacherId || ''); setErr(''); };
-  const saveEdit = async (e) => {
-    e.preventDefault(); setErr(''); setNotice(''); setBusy(true);
+  const savedAction = (key, fn) => runWithBusy(`saved:${key}`, async () => {
+    await fn();
+    await refreshAll();
+  });
+
+  const approveSaved = (row) => savedAction(`approve:${row.id}`, async () => {
+    await api.assignments.update(row.id, { status: row.status === 'APPROVED' ? 'ASSIGNED' : 'APPROVED' });
+  });
+
+  const regenerateSaved = (row) => savedAction(`regen:${row.id}`, async () => {
+    await api.assignments.regenerate(row.id);
+  });
+
+  const cancelSaved = (row) => {
+    if (!window.confirm(`Cancel the proxy assignment for class ${row.className} on ${formatDateLabel(row.date)}?\n\nThe assigned teacher's proxy count will decrease by 1.`)) return;
+    savedAction(`cancel:${row.id}`, () => api.assignments.update(row.id, { status: 'CANCELLED' }));
+  };
+
+  const restoreSaved = (row) => savedAction(`restore:${row.id}`, async () => {
     try {
-      const proxyId = editProxy || null;
-      if (String(editing.id).startsWith('plan_')) {
-        setRows((prev) => prev.map((r) => r.id === editing.id ? {
+      await api.assignments.update(row.id, { status: row.proxyTeacherId ? 'ASSIGNED' : 'UNASSIGNED' });
+    } catch (e) {
+      throw new Error(e.reasons?.length ? `${e.message}` : e.message);
+    }
+  });
+
+  const openProxyModal = (kind, row) => setProxyModal({
+    kind, row, teacherId: row.proxyTeacherId || '', error: '', saving: false,
+  });
+
+  const saveProxyModal = async () => {
+    const { kind, row, teacherId } = proxyModal;
+    const teacher = teacherId ? teacherMap.get(teacherId) : null;
+    setProxyModal((m) => ({ ...m, saving: true, error: '' }));
+    try {
+      if (kind === 'staged') {
+        setStaged((prev) => prev.map((r) => (r.id === row.id ? {
           ...r,
-          proxyTeacherId: proxyId,
-          proxyTeacherName: teachers.find((t) => t.id === proxyId)?.name || null,
-          status: proxyId ? 'ASSIGNED' : 'UNASSIGNED',
-        } : r));
-        setNotice('Override staged — rules will be checked on Save all.');
+          proxyTeacherId: teacher ? teacher.id : null,
+          proxyTeacherName: teacher ? teacher.name : null,
+          status: teacher ? (r.status === 'APPROVED' ? 'APPROVED' : 'ASSIGNED') : 'UNASSIGNED',
+        } : r)));
+        setProxyModal(null);
       } else {
-        const updated = await api.assignments.update(editing.id, { proxyTeacherId: proxyId });
-        setRows((prev) => prev.map((r) => r.id === editing.id ? updated : r));
-        setSaved((prev) => prev.map((r) => r.id === editing.id ? updated : r));
-        setNotice('Override saved after rule validation.');
+        await api.assignments.update(row.id, { proxyTeacherId: teacher ? teacher.id : null });
+        await refreshAll();
+        setProxyModal(null);
       }
-      setEditing(null);
-    } catch (e) { setErr(e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setProxyModal((m) => ({ ...m, saving: false, error: e.reasons?.length ? `${e.message} (${e.reasons.join('; ')})` : e.message }));
+    }
   };
 
-  const proxyOptions = teachers.filter((t) => t.active && !absentIds.has(t.id));
+  const proxyPickList = useMemo(() => {
+    const absentSet = new Set(absences.map((a) => a.teacherId));
+    if (proxyModal?.row?.absentTeacherId) absentSet.add(proxyModal.row.absentTeacherId);
+    return [...teachers]
+      .filter((t) => t.active && !absentSet.has(t.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [teachers, absences, proxyModal]);
+
+  const workloadPills = useMemo(
+    () => (dash?.workloads || []).filter((w) => w.proxy > 0).sort((a, b) => b.proxy - a.proxy || b.proxyTotal - a.proxyTotal),
+    [dash]
+  );
 
   return (
-    <div className="space-y-6">
-      <section className="card p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4">
+      {/* Action header */}
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <div className="text-lg font-semibold text-slate-100">Proxy plan for {date}</div>
-            <div className="muted mt-1">
-              {absentIds.size} absent teacher(s) · {saved.length} saved assignment(s)
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold text-slate-100">Proxy assignments</h2>
+              <span className="pill !py-0.5 text-xs">{day} · {formatDateLabel(date)}</span>
             </div>
-            {summary && <div className="muted mt-1">
-              Last generation: {summary.affectedClassCount} classes · {summary.assignedCount} assigned · {summary.unassignedCount} unassigned
-            </div>}
+            <p className="mt-1 text-xs text-slate-400">
+              {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date · Suggestions stay unsaved until you click <span className="font-semibold text-slate-200">Save all</span>.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-primary" onClick={generate} disabled={busy || absentIds.size === 0}><Sparkles size={17} /> Generate for all absences</button>
-            <button className="btn-secondary" onClick={saveAll} disabled={busy || !rows.some((r) => String(r.id).startsWith('plan_'))}><Save size={17} /> Save all</button>
-            <button className="btn-secondary" onClick={load}><RefreshCw size={17} /> Reload</button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" onClick={() => runWithBusy('refresh', refreshAll)} disabled={busyKey !== null}>
+              <RefreshCw className={`h-4 w-4 ${busyKey === 'refresh' ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+            {staged.length > 0 && (
+              <button type="button" className="btn-danger" onClick={discardStaged} disabled={busyKey !== null}>
+                <Trash2 className="h-4 w-4" /> Discard staged
+              </button>
+            )}
+            <button type="button" className={`${staged.length ? 'btn-secondary' : 'btn-primary'}`} onClick={generate} disabled={busyKey !== null || loading}>
+              {busyKey === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {busyKey === 'generate' ? 'Generating…' : staged.length ? 'Regenerate suggestions' : 'Generate suggestions'}
+            </button>
+            <button type="button" className="btn-primary" onClick={saveAll} disabled={busyKey !== null || staged.length === 0}>
+              {busyKey === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Save all{staged.length ? ` (${staged.length})` : ''}
+            </button>
           </div>
         </div>
-      </section>
 
-      {err && <div className="alert-error"><AlertCircle size={18} className="shrink-0" />{err}</div>}
-      {notice && <div className="alert-success">{notice}</div>}
+        {staged.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-800/30 bg-amber-950/20 px-5 py-2.5 text-xs text-amber-200">
+            <span>
+              <strong>{staged.length}</strong> unsaved suggestion{staged.length === 1 ? '' : 's'} for {formatDateLabel(date)} — proxy totals do <strong>not</strong> increase until you click <strong>Save all</strong>.
+            </span>
+            <span className="flex items-center gap-3">
+              <span>Staged rows only affect this date’s draft.</span>
+              <button type="button" className="underline hover:text-white" onClick={saveAll} disabled={busyKey !== null}>Save now →</button>
+            </span>
+          </div>
+        )}
+      </div>
 
+      {error && (
+        <div className="alert-error flex-col gap-2">
+          <div className="flex w-full items-start justify-between gap-2">
+            <div className="flex items-start gap-2 font-semibold"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error.title}</span></div>
+            <button type="button" onClick={() => setError(null)} className="text-red-300 hover:text-white" aria-label="Dismiss error"><X className="h-4 w-4" /></button>
+          </div>
+          {error.lines?.length > 0 && (
+            <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-6 text-xs">
+              {error.lines.map((l, i) => <li key={i}>{l}</li>)}
+            </ul>
+          )}
+          {error.title?.includes('nothing was saved') && (
+            <p className="text-xs text-red-200/80">Tip: remove conflicting staged rows (×), re-pick a proxy, or cancel/reassign the conflicting saved row — then click Save all again.</p>
+          )}
+        </div>
+      )}
+
+      {success && (
+        <div className="alert-success flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2"><CheckCircle className="h-4 w-4 shrink-0" />{success}</span>
+          <button type="button" className="text-xs underline" onClick={() => setSuccess('')}>Dismiss</button>
+        </div>
+      )}
+
+      {lastSummary && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-blue-800/40 bg-blue-950/20 px-5 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-blue-100">
+            <span className="font-semibold text-blue-300">Plan summary:</span>
+            <span>{lastSummary.generatedCount} suggestions ({lastSummary.assignedCount} assigned, {lastSummary.unassignedCount} unassigned)</span>
+            <span>{lastSummary.affectedClassCount} affected classes from {lastSummary.absentTeacherCount} absent teachers</span>
+            {lastSummary.skippedDuplicateCount > 0 && (
+              <span className="text-slate-400">{lastSummary.skippedDuplicateCount} slot(s) skipped (already covered / one per class)</span>
+            )}
+          </div>
+          <button type="button" className="text-blue-300 hover:underline" onClick={() => onNavigate?.('absences')}>Change absences</button>
+        </div>
+      )}
+
+      {/* Absences strip */}
+      {absences.length > 0 && (
+        <div className="card px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-300"><UserX className="h-3.5 w-3.5 text-rose-400" /> Absent ({absences.length}):</span>
+            {absences.map((a) => {
+              const t = teacherMap.get(a.teacherId);
+              return (
+                <span key={a.id || a.teacherId} className="pill !py-0.5 text-xs" title={a.reason || ''}>
+                  {t?.empId && <span className="font-mono text-[10px] text-slate-500">{t.empId}</span>}
+                  {t?.name || a.teacherId}
+                </span>
+              );
+            })}
+            <button type="button" onClick={() => onNavigate?.('absences')} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">
+              Edit absences <ArrowRight className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="card flex flex-wrap items-center gap-3 px-4 py-3">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+          <input className="input !py-1.5 !pl-8 text-xs" placeholder="Filter by teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <select className="input w-auto !py-1.5 text-xs" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ASSIGNED">Assigned</option>
+          <option value="APPROVED">Approved</option>
+          <option value="UNASSIGNED">Unassigned</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+        <label className="inline-flex items-center gap-2 text-xs text-slate-300">
+          <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-600" />
+          Show cancelled saved rows
+        </label>
+      </div>
+
+      {/* Staged suggestions */}
       <div className="card overflow-hidden">
-        <div className="card-header">
+        <div className="card-header !py-3.5">
           <div>
-            <h2 className="section-title">Assignment review</h2>
-            <p className="muted mt-1">Approve, override or regenerate any suggestion</p>
+            <h3 className="section-title">Unsaved suggestions ({staged.length})</h3>
+            <p className="text-xs text-slate-400">Review, re-pick proxies, or approve here — changes apply to the database only when saved.</p>
           </div>
-          <span className="pill">{rows.length} row{rows.length === 1 ? '' : 's'}</span>
+          {staged.length > 0 && (
+            <button type="button" className="btn-primary !py-1.5 text-xs" onClick={saveAll} disabled={busyKey !== null}>
+              {busyKey === 'save' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save all suggestions
+            </button>
+          )}
         </div>
-        <div className="overflow-x-auto">
-          <table className="data-table min-w-[980px]">
-            <thead><tr>
-              <th className="table-th">Absent teacher</th><th className="table-th">Class</th><th className="table-th">Subject</th>
-              <th className="table-th">Period & time</th><th className="table-th">Assigned proxy</th><th className="table-th">Proxy workload</th>
-              <th className="table-th">Status</th><th className="table-th text-right">Actions</th>
-            </tr></thead>
-            <tbody>
-              {groupedRows.map((r) => (
-                <React.Fragment key={r.id}>
-                {r.groupStart && (
-                  <tr className="bg-slate-800/30">
-                    <td colSpan={8} className="border border-slate-800 px-3 py-2">
-                      <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
-                        <span className="h-2 w-2 rounded-full bg-blue-500" />
-                        {r.absentTeacherName}
-                        <span className="text-xs font-medium text-slate-500">· {r.groupSize} class{r.groupSize === 1 ? '' : 'es'}</span>
-                      </span>
+        {staged.length === 0 ? (
+          <EmptyState
+            title="No unsaved suggestions"
+            description={absences.length ? 'Click “Generate suggestions” to build a proxy plan from today’s saved absences.' : 'Mark absent teachers on the Absences page first.'}
+            action={absences.length
+              ? <button type="button" className="btn-primary" onClick={generate} disabled={busyKey !== null}><Sparkles className="h-4 w-4" /> Generate suggestions</button>
+              : <button type="button" className="btn-primary" onClick={() => onNavigate?.('absences')}>Go to Absences <ArrowRight className="h-4 w-4" /></button>}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="table-th">Class</th>
+                  <th className="table-th">Subject</th>
+                  <th className="table-th">Time</th>
+                  <th className="table-th">Suggested proxy teacher</th>
+                  <th className="table-th">Status</th>
+                  <th className="table-th text-right">Row actions</th>
+                </tr>
+              </thead>
+              {stagedGroups.map((g) => (
+                <tbody key={g.key}>
+                  <tr className="bg-slate-800/70 hover:!bg-slate-800/70">
+                    <td colSpan={6} className="border-y border-slate-700/60 px-3 py-1.5 text-xs font-semibold text-slate-200">
+                      Absent: {g.title} {g.empId && <span className="ml-1 font-mono font-normal text-slate-400">(Emp ID {g.empId})</span>}
+                      <span className="ml-2 font-normal text-slate-500">· {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}</span>
                     </td>
                   </tr>
-                )}
-                <tr>
-                  <td className="table-td font-medium text-slate-200">
-                    {r.groupStart ? r.absentTeacherName : <span className="pl-6 text-slate-500">↳</span>}
-                  </td>
-                  <td className="table-td">{r.className}{r.section ? ` (${r.section})` : ''}<div className="text-xs text-slate-500">{r.version}</div></td>
-                  <td className="table-td">{r.subject}</td>
-                  <td className="table-td"><div className="text-xs text-slate-500">{r.periodLabel || '—'}</div><div className="font-mono text-xs text-slate-500">{r.startTime}–{r.endTime}</div></td>
-                  <td className="table-td">
-                    {r.proxyTeacherName ? <span className="font-medium text-slate-100">{r.proxyTeacherName}</span> : <span className="text-slate-500">—</span>}
-                    {r.note && <div className="mt-1 text-xs text-amber-400">{r.note}</div>}
-                  </td>
-                  <td className="table-td">{r.proxyTeacherId ? (workloads.get(r.proxyTeacherId) ?? '—') : '—'}</td>
-                  <td className="table-td"><StatusBadge status={r.status} /></td>
-                  <td className="table-td">
-                    <div className="flex justify-end gap-1">
-                      <button className="icon-btn" title="Approve" onClick={() => approve(r)}><CheckCircle2 size={17} /></button>
-                      <button className="icon-btn" title="Edit override" onClick={() => openEdit(r)}><Pencil size={17} /></button>
-                      <button className="icon-btn" title="Regenerate" onClick={() => regenerateRow(r)}><RefreshCw size={17} /></button>
-                    </div>
-                  </td>
-                </tr>
-                </React.Fragment>
+                  {g.rows.map((row) => {
+                    const proxyT = row.proxyTeacherId ? teacherMap.get(row.proxyTeacherId) : null;
+                    const isRowBusy = busyKey === `staged-regen:${row.id}`;
+                    return (
+                      <tr key={row.id}>
+                        <td className="table-td">
+                          <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
+                          <div className="text-[11px] text-slate-500">{row.version} · {row.periodLabel}</div>
+                        </td>
+                        <td className="table-td text-xs">{row.subject}</td>
+                        <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
+                        <td className="table-td">
+                          {row.proxyTeacherId ? (
+                            <>
+                              <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
+                              {proxyT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {proxyT.empId}</div>}
+                            </>
+                          ) : (
+                            <span className="text-xs font-medium text-amber-300">No proxy selected</span>
+                          )}
+                        </td>
+                        <td className="table-td"><StatusBadge status={row.status} /></td>
+                        <td className="table-td">
+                          <div className="flex items-center justify-end gap-1">
+                            <button type="button" className="icon-btn" title="Re-suggest proxy for this row" disabled={busyKey !== null} onClick={() => regenerateStaged(row)}>
+                              <RotateCw className={`h-3.5 w-3.5 ${isRowBusy ? 'animate-spin' : ''}`} />
+                            </button>
+                            <button
+                              type="button"
+                              className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-500/40 !text-blue-300' : ''}`}
+                              title={row.proxyTeacherId ? (row.status === 'APPROVED' ? 'Unapprove (back to Assigned)' : 'Approve locally') : 'Cannot approve without a proxy teacher'}
+                              disabled={!row.proxyTeacherId || busyKey !== null}
+                              onClick={() => toggleStagedApprove(row)}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" className="icon-btn" title="Choose proxy teacher" disabled={busyKey !== null} onClick={() => openProxyModal('staged', row)}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button type="button" className="icon-btn hover:!text-red-300" title="Remove this row from suggestions" disabled={busyKey !== null} onClick={() => setStaged((prev) => prev.filter((r) => r.id !== row.id))}>
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
               ))}
-              {rows.length === 0 && <tr><td colSpan="8" className="table-td text-center text-slate-500 py-10">
-                No assignments yet. Mark absences, then click <strong>Generate for all absences</strong>.
-              </td></tr>}
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Saved assignments */}
+      <div className="card overflow-hidden">
+        <div className="card-header !py-3.5">
+          <div>
+            <h3 className="section-title">Saved assignments ({dash?.assignments ?? 0} active · {saved.length} total)</h3>
+            <p className="text-xs text-slate-400">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th className="table-th">Absent teacher</th>
+                <th className="table-th">Class</th>
+                <th className="table-th">Time</th>
+                <th className="table-th">Proxy teacher</th>
+                <th className="table-th">Status</th>
+                <th className="table-th">Note</th>
+                <th className="table-th text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredSaved.length === 0 ? (
+                <EmptyState colSpan={7} title={loading ? 'Loading saved assignments…' : 'No saved assignments for this date'} description="Generate suggestions above and click Save all to store assignments." />
+              ) : filteredSaved.map((row) => {
+                const absentT = teacherMap.get(row.absentTeacherId);
+                const proxyT = row.proxyTeacherId ? teacherMap.get(row.proxyTeacherId) : null;
+                const prefix = `saved:`;
+                const isThisBusy = Boolean(busyKey?.startsWith(prefix) && busyKey.endsWith(row.id));
+                const isCancelled = row.status === 'CANCELLED';
+                return (
+                  <tr key={row.id} className={isCancelled ? 'opacity-55' : ''}>
+                    <td className="table-td">
+                      <div className="font-medium text-slate-100">{row.absentTeacherName}</div>
+                      {absentT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {absentT.empId}</div>}
+                    </td>
+                    <td className="table-td">
+                      <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
+                      <div className="text-[11px] text-slate-500">{row.subject}{row.version ? ` · ${row.version}` : ''}</div>
+                    </td>
+                    <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
+                    <td className="table-td">
+                      {row.proxyTeacherId ? (
+                        <>
+                          <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
+                          {proxyT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {proxyT.empId}</div>}
+                        </>
+                      ) : <span className="text-xs text-amber-300">Unassigned</span>}
+                    </td>
+                    <td className="table-td"><StatusBadge status={row.status} /></td>
+                    <td className="table-td max-w-[160px] truncate text-xs text-slate-400" title={row.note || ''}>{row.note || '—'}</td>
+                    <td className="table-td">
+                      {isCancelled ? (
+                        <div className="flex justify-end">
+                          <button type="button" className="btn-secondary !px-2 !py-1 text-xs" disabled={busyKey !== null} onClick={() => restoreSaved(row)} title="Restore this assignment">
+                            <Undo2 className="h-3 w-3" /> Restore
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-500/40 !bg-blue-950/40 !text-blue-300' : 'hover:!text-emerald-300'}`}
+                            title={row.status === 'APPROVED' ? 'Approved (click to unapprove)' : 'Approve assignment'}
+                            disabled={busyKey !== null || !row.proxyTeacherId}
+                            onClick={() => approveSaved(row)}
+                          >
+                            <CheckCircle className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" className="icon-btn" title="Regenerate proxy for this assignment" disabled={busyKey !== null || isThisBusy} onClick={() => regenerateSaved(row)}>
+                            <RotateCw className={`h-3.5 w-3.5 ${busyKey === `saved:regen:${row.id}` ? 'animate-spin' : ''}`} />
+                          </button>
+                          <button type="button" className="icon-btn" title="Edit / choose proxy teacher (validated)" disabled={busyKey !== null} onClick={() => openProxyModal('saved', row)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" className="icon-btn hover:!text-red-300" title="Cancel assignment (decrements proxy count)" disabled={busyKey !== null} onClick={() => cancelSaved(row)}>
+                            <Ban className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      <Modal open={!!editing} title="Manual override" onClose={() => setEditing(null)}>
-        <form onSubmit={saveEdit} className="space-y-4">
-          <div className="rounded-lg border border-slate-800 bg-slate-800/30 p-4 text-base">
-            <div><strong>{editing?.absentTeacherName}</strong> → {editing?.className} · {editing?.subject}</div>
-            <div className="muted mt-1">{editing?.startTime}–{editing?.endTime} ({editing?.periodLabel})</div>
+      {/* Live workload summary */}
+      <div className="card p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h4 className="text-sm font-semibold text-slate-200">Teachers covering proxies on {formatDateLabel(date)}</h4>
+          <span className="text-xs text-slate-500">Saved rows only · Regular + proxy vs daily limit</span>
+        </div>
+        {workloadPills.length === 0 ? (
+          <p className="text-xs text-slate-500">No saved proxy assignments yet for this date.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {workloadPills.map((w) => (
+              <div key={w.teacherId} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-200">{w.name}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {w.empId ? `Emp ${w.empId} · ` : ''}+{w.proxy} prox{w.proxy === 1 ? 'y' : 'ies'} · {w.proxyTotal} all-time
+                  </p>
+                </div>
+                <LoadBar value={w.total} max={w.maxDailyClasses} />
+              </div>
+            ))}
           </div>
-          <div>
-            <label className="label">Replacement teacher</label>
-            <select className="input" value={editProxy} onChange={(e) => setEditProxy(e.target.value)}>
-              <option value="">— Unassigned —</option>
-              {proxyOptions.map((t) => <option key={t.id} value={t.id}>{t.name} · {(t.subjects || []).join(', ')}</option>)}
-            </select>
-            <p className="muted mt-2">The app validates absence, daily limit and real-time conflicts on save.</p>
+        )}
+      </div>
+
+      {/* Edit proxy modal */}
+      <Modal
+        open={Boolean(proxyModal)}
+        onClose={() => setProxyModal(null)}
+        title={proxyModal?.kind === 'saved' ? 'Change proxy teacher (saved)' : 'Choose proxy teacher (suggestion)'}
+        subtitle={proxyModal ? `Class ${proxyModal.row.className} · ${proxyModal.row.subject} · ${proxyModal.row.startTime}–${proxyModal.row.endTime}` : ''}
+        footer={proxyModal && (
+          <>
+            <button type="button" className="btn-secondary" onClick={() => setProxyModal(null)} disabled={proxyModal.saving}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={saveProxyModal} disabled={proxyModal.saving}>
+              {proxyModal.saving ? 'Checking…' : proxyModal.kind === 'saved' ? 'Save proxy teacher' : 'Apply to suggestion'}
+            </button>
+          </>
+        )}
+      >
+        {proxyModal && (
+          <div className="space-y-4">
+            {proxyModal.error && <div className="alert-error">{proxyModal.error}</div>}
+            <div>
+              <label className="label">Proxy teacher</label>
+              <select className="input" value={proxyModal.teacherId} onChange={(e) => setProxyModal({ ...proxyModal, teacherId: e.target.value })}>
+                <option value="">— No proxy (Unassigned) —</option>
+                {proxyPickList.map((t) => {
+                  const w = dash?.workloads?.find((x) => x.teacherId === t.id);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {teacherLabel(t)} — {t.subjects?.includes(proxyModal.row.subject) ? `✓ ${proxyModal.row.subject}` : t.position || 'Teacher'}{w ? ` (load ${w.total}/${w.maxDailyClasses}, +${w.proxy} proxy)` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <p className="text-xs text-slate-400">
+              {proxyModal.kind === 'saved'
+                ? 'Saved changes are checked immediately against absence, daily limit, regular routine, and other proxy time conflicts. Approving or changing teacher in place keeps row count unchanged.'
+                : 'Suggestion changes are kept locally and re-validated against all other rows when you click Save all.'}
+            </p>
           </div>
-          {err && <div className="alert-error">{err}</div>}
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
-            <button className="btn-primary" disabled={busy}>{busy ? 'Saving...' : 'Apply override'}</button>
-          </div>
-        </form>
+        )}
       </Modal>
     </div>
   );

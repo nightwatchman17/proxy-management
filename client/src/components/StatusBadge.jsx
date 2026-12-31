@@ -1,13 +1,20 @@
 import React from 'react';
 
 const styles = {
-  ASSIGNED: 'bg-emerald-900/20 text-emerald-400 ring-1 ring-inset ring-emerald-700/30',
-  UNASSIGNED: 'bg-amber-900/20 text-amber-400 ring-1 ring-inset ring-amber-700/30',
-  APPROVED: 'bg-blue-900/20 text-blue-400 ring-1 ring-inset ring-blue-700/30',
-  CANCELLED: 'bg-white/5 text-slate-500 ring-1 ring-inset ring-white/10',
+  ASSIGNED: 'bg-emerald-950/60 text-emerald-300 ring-1 ring-inset ring-emerald-700/40',
+  UNASSIGNED: 'bg-amber-950/60 text-amber-300 ring-1 ring-inset ring-amber-700/40',
+  APPROVED: 'bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-700/40',
+  CANCELLED: 'bg-slate-800 text-slate-400 ring-1 ring-inset ring-slate-700',
+};
+
+const labels = {
+  ASSIGNED: 'Assigned',
+  UNASSIGNED: 'Unassigned',
+  APPROVED: 'Approved',
+  CANCELLED: 'Cancelled',
 };
 
 export default function StatusBadge({ status }) {
   const s = status || 'UNASSIGNED';
-  return <span className={`badge ${styles[s] || styles.UNASSIGNED}`}>{s}</span>;
+  return <span className={`badge ${styles[s] || styles.UNASSIGNED}`}>{labels[s] || s}</span>;
 }

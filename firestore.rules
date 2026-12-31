@@ -3,8 +3,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Helper: all fields must be present and typed correctly for each collection.
+    // Only call these with request.resource.data on writes (never on read/delete).
     function isTeacher(doc) {
       return doc.name is string &&
+             (doc.empId == null || doc.empId is string) &&
              (doc.subjects == null || doc.subjects is list) &&
              (doc.active == null || doc.active is bool) &&
              (doc.phone == null || doc.phone is string) &&
@@ -15,6 +17,7 @@ service cloud.firestore {
 
     function isRoutine(doc) {
       return doc.teacherId is string &&
+             (doc.teacherName == null || doc.teacherName is string) &&
              doc.day is string &&
              doc.version is string &&
              doc.className is string &&
@@ -55,26 +58,42 @@ service cloud.firestore {
 
     function isSettings(doc) {
       return (doc.maxDailyClasses == null || doc.maxDailyClasses is number) &&
-             (doc.classDedupeMigrated == null || doc.classDedupeMigrated is bool);
+             (doc.classDedupeMigrated == null || doc.classDedupeMigrated is bool) &&
+             (doc.seeded == null || doc.seeded is bool) &&
+             (doc.seedVersion == null || doc.seedVersion is number);
     }
 
-    // No auth is used by this app, so read/write is open to all clients.
-    // Restrict by document shape only. Add `request.auth != null` checks
-    // before deploying to a public-facing production instance.
+    // IMPORTANT:
+    // - `request.resource` only exists on write (create/update), never on read/delete.
+    // - `resource` is null on create and must not be mixed with writes via `||`.
+    // - Collection queries (list) require unconditional `allow read` because Firestore
+    //   cannot prove field-shape predicates for unconstrained queries ("rules are not filters").
+    // No auth is used by this app, so reads and deletes are open and writes are shape-checked.
+    // Restrict with `request.auth != null` before exposing to untrusted users.
     match /teachers/{teacherId} {
-      allow read, write: if isTeacher(resource.data) || isTeacher(request.resource.data);
+      allow read: if true;
+      allow create, update: if isTeacher(request.resource.data);
+      allow delete: if true;
     }
     match /routines/{routineId} {
-      allow read, write: if isRoutine(resource.data) || isRoutine(request.resource.data);
+      allow read: if true;
+      allow create, update: if isRoutine(request.resource.data);
+      allow delete: if true;
     }
     match /absences/{absenceId} {
-      allow read, write: if isAbsence(resource.data) || isAbsence(request.resource.data);
+      allow read: if true;
+      allow create, update: if isAbsence(request.resource.data);
+      allow delete: if true;
     }
     match /assignments/{assignmentId} {
-      allow read, write: if isAssignment(resource.data) || isAssignment(request.resource.data);
+      allow read: if true;
+      allow create, update: if isAssignment(request.resource.data);
+      allow delete: if true;
     }
     match /settings/{settingsId} {
-      allow read, write: if isSettings(resource.data) || isSettings(request.resource.data);
+      allow read: if true;
+      allow create, update: if isSettings(request.resource.data);
+      allow delete: if true;
     }
 
     // Block everything else.

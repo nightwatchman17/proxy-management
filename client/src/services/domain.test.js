@@ -1,0 +1,261 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SEED_VERSION,
+  dayNameFromDate,
+  normalizeDay,
+  validateRoutine,
+  assertUniqueEmpId,
+  computeTeacherStats,
+  pickProxyCandidate,
+  planSaveAssignments,
+  preserveHistoryAcrossSeed,
+  recommendProxyForRow,
+  buildDailyDashboard,
+} from './domain.js';
+import { buildTeacherDayLoad } from './validation.js';
+
+const DATE = '2026-04-12'; // Sunday
+
+const mkTeacher = (id, name, subjects = [], extra = {}) => ({
+  id, empId: '', name, subjects, active: true, maxDailyClasses: null, ...extra,
+});
+const mkSlot = (id, teacherId, start, end, extra = {}) => ({
+  id, teacherId, teacherName: teacherId, day: 'Sunday', version: 'NDMSC',
+  className: extra.className || `Class-${id}`, section: '', subject: extra.subject || 'Math',
+  periodLabel: extra.periodLabel || 'Period 1', startTime: start, endTime: end, room: '', ...extra,
+});
+
+test('SEED_VERSION is 2 and date/day helpers work', () => {
+  assert.equal(SEED_VERSION, 2);
+  assert.equal(dayNameFromDate('2026-04-12'), 'Sunday');
+  assert.equal(dayNameFromDate('2026-04-13'), 'Monday');
+  assert.equal(dayNameFromDate('2026-04-17'), 'Friday');
+  assert.equal(normalizeDay('sun'), 'Sunday');
+  assert.equal(normalizeDay('Thursday'), 'Thursday');
+});
+
+test('validateRoutine enforces HH:MM and start < end by minutes', () => {
+  const base = { teacherId: 't1', day: 'Sunday', version: 'NDMSC', className: '9A', subject: 'Math', startTime: '09:00', endTime: '09:40' };
+  assert.equal(validateRoutine(base), true);
+  assert.throws(() => validateRoutine({ ...base, startTime: '10:00', endTime: '09:00' }), /startTime must be before endTime/);
+  assert.throws(() => validateRoutine({ ...base, startTime: '09:00', endTime: '09:00' }), /startTime must be before endTime/);
+  assert.throws(() => validateRoutine({ ...base, startTime: '25:00' }), /HH:MM/);
+  assert.throws(() => validateRoutine({ ...base, startTime: '9:5' }), /HH:MM/);
+});
+
+test('assertUniqueEmpId rejects duplicate non-empty Emp IDs only', () => {
+  const teachers = [mkTeacher('emp_1', 'A', [], { empId: '10004' }), mkTeacher('emp_2', 'B', [], { empId: '10005' })];
+  assert.throws(() => assertUniqueEmpId(teachers, '10004'), /Emp ID 10004 already belongs to A/);
+  assert.doesNotThrow(() => assertUniqueEmpId(teachers, '10004', 'emp_1'));
+  assert.doesNotThrow(() => assertUniqueEmpId(teachers, ''));
+});
+
+test('computeTeacherStats counts ASSIGNED and APPROVED once, ignores CANCELLED, separates dates and teachers', () => {
+  const teachers = [mkTeacher('t1', 'One'), mkTeacher('t2', 'Two')];
+  const routines = [
+    mkSlot('r1', 't1', '09:00', '09:40'),
+    mkSlot('r2', 't1', '10:00', '10:40'),
+    { ...mkSlot('r3', 't1', '11:00', '11:40'), day: 'Monday' },
+  ];
+  const assignments = [
+    { id: 'a1', date: DATE, proxyTeacherId: 't1', status: 'ASSIGNED' },
+    { id: 'a2', date: DATE, proxyTeacherId: 't1', status: 'APPROVED' },
+    { id: 'a3', date: DATE, proxyTeacherId: 't1', status: 'CANCELLED' },
+    { id: 'a4', date: '2026-04-13', proxyTeacherId: 't1', status: 'ASSIGNED' },
+    { id: 'a5', date: DATE, proxyTeacherId: 't2', status: 'ASSIGNED' },
+    { id: 'a6', date: DATE, proxyTeacherId: null, status: 'UNASSIGNED' },
+  ];
+  const absences = [{ date: DATE, teacherId: 't2' }];
+  const stats = computeTeacherStats({ teachers, routines, assignments, absences, date: DATE, maxDailyClasses: 5 });
+  const s1 = stats.find((s) => s.id === 't1');
+  const s2 = stats.find((s) => s.id === 't2');
+  assert.equal(s1.proxyTotal, 3); // a1, a2, a4 (a3 cancelled)
+  assert.equal(s1.proxyToday, 2); // a1, a2
+  assert.equal(s1.regularToday, 2);
+  assert.equal(s1.weeklyRegular, 3);
+  assert.equal(s1.totalToday, 4);
+  assert.equal(s1.absentToday, false);
+  assert.equal(s2.proxyToday, 1);
+  assert.equal(s2.absentToday, true);
+
+  // Approve/cancel transitions do not double count:
+  const afterApprove = computeTeacherStats({
+    teachers, routines, absences, date: DATE, maxDailyClasses: 5,
+    assignments: assignments.map((a) => a.id === 'a1' ? { ...a, status: 'APPROVED' } : a),
+  });
+  assert.equal(afterApprove.find((s) => s.id === 't1').proxyToday, 2);
+});
+
+test('pickProxyCandidate ignores self when ignoreAssignmentId is passed (regenerate has no self conflict)', () => {
+  const teachers = [
+    mkTeacher('absent', 'Absent', ['Math']),
+    mkTeacher('busy', 'Busy', ['Math']), // at limit when its own existing proxy is ignored? no: busy has regular
+    mkTeacher('current', 'Current', ['Math']),
+  ];
+  const slot = mkSlot('s1', 'absent', '09:00', '09:40', { subject: 'Math', className: '7A' });
+  const routines = [mkSlot('reg-busy', 'busy', '09:00', '09:40', { className: '9Z' })];
+  const existingProxy = {
+    id: 'as_1', date: DATE, routineSlotId: 's1', proxyTeacherId: 'current',
+    startTime: '09:00', endTime: '09:40', status: 'ASSIGNED', className: '7A',
+  };
+  const loadMap = buildTeacherDayLoad({ date: DATE, routines, assignments: [existingProxy] });
+  const absentSet = new Set(['absent']);
+
+  // Without ignoreAssignmentId: 'current' conflicts with its own proxy AND 'busy' conflicts with regular.
+  assert.equal(pickProxyCandidate({ slot, date: DATE, teachers, absentTeacherIds: absentSet, loadMap, maxDailyClasses: 5 }), null);
+
+  // With ignoreAssignmentId: 'current' can keep/receive the slot again (no self time conflict).
+  const picked = pickProxyCandidate({
+    slot, date: DATE, teachers, absentTeacherIds: absentSet, loadMap, maxDailyClasses: 5, ignoreAssignmentId: 'as_1',
+  });
+  assert.equal(picked?.id, 'current');
+
+  // respect ignoreAssignmentId for daily load limit too:
+  const teachersTight = [
+    mkTeacher('absent', 'Absent', ['Math']),
+    mkTeacher('full', 'Full', ['Math'], { maxDailyClasses: 1 }),
+  ];
+  const loadTight = buildTeacherDayLoad({
+    date: DATE,
+    routines: [],
+    assignments: [{ ...existingProxy, proxyTeacherId: 'full' }],
+  });
+  assert.equal(pickProxyCandidate({
+    slot, date: DATE, teachers: teachersTight, absentTeacherIds: absentSet, loadMap: loadTight, maxDailyClasses: 5,
+  }), null);
+  assert.equal(pickProxyCandidate({
+    slot, date: DATE, teachers: teachersTight, absentTeacherIds: absentSet, loadMap: loadTight, maxDailyClasses: 5, ignoreAssignmentId: 'as_1',
+  })?.id, 'full');
+});
+
+test('recommendProxyForRow accounts for other staged rows proxies and absences', () => {
+  const teachers = [
+    mkTeacher('abs1', 'Absent1', ['Math']),
+    mkTeacher('p1', 'Alpha', ['Math']),
+    mkTeacher('p2', 'Beta', ['Math']),
+  ];
+  const slotA = mkSlot('sA', 'abs1', '09:00', '09:40', { className: '7A' });
+  const staged = [
+    { id: 'plan_1', routineSlotId: 'sA', proxyTeacherId: 'p1', startTime: '09:00', endTime: '09:40', className: '7A', status: 'ASSIGNED' },
+  ];
+  // Excluding plan_1 itself -> p1 is chosen
+  const chosenSelf = recommendProxyForRow({
+    date: DATE, slot: slotA, teachers, routines: [], absences: [], stagedRows: staged, currentStagedId: 'plan_1',
+  });
+  assert.equal(chosenSelf?.id, 'p1');
+
+  // Overlapping different slot in staged taken by p1 -> picks p2
+  const slotB = mkSlot('sB', 'abs1', '09:10', '09:50', { className: '8B' });
+  const chosenOther = recommendProxyForRow({
+    date: DATE, slot: slotB, teachers, routines: [], absences: [], stagedRows: staged, currentStagedId: 'plan_2',
+  });
+  assert.equal(chosenOther?.id, 'p2');
+});
+
+test('planSaveAssignments: one-proxy-per-class across versions, drops CANCELLED, atomic errors, no plan_ ids', () => {
+  const teachers = [mkTeacher('abs1', 'Absent1'), mkTeacher('p1', 'P1', ['Math']), mkTeacher('p2', 'P2', ['Math'])];
+  const routines = [
+    mkSlot('s1', 'abs1', '09:00', '09:40', { className: '7A', version: 'NDMSC' }),
+    mkSlot('s2', 'abs1', '10:00', '10:40', { className: '7A', version: 'JIDSC' }), // same class, later time, different version
+    mkSlot('s3', 'abs1', '11:00', '11:40', { className: '8B' }),
+  ];
+  const items = [
+    { id: 'plan_1', routineSlotId: 's1', proxyTeacherId: 'p1', status: 'ASSIGNED' },
+    { id: 'plan_2', routineSlotId: 's2', proxyTeacherId: 'p2', status: 'ASSIGNED' }, // duplicate class 7A on date
+    { id: 'plan_3', routineSlotId: 's3', proxyTeacherId: 'p2', status: 'CANCELLED' }, // dropped
+  ];
+  const res = planSaveAssignments({
+    date: DATE, items, teachers, routines, absences: [{ date: DATE, teacherId: 'abs1' }], assignments: [],
+  });
+  assert.equal(res.toCreate.length, 0, 'atomic: nothing returned when errors exist');
+  assert.equal(res.errors.length, 1);
+  assert.match(res.errors[0].error, /already has a proxy on this date/i);
+  assert.match(JSON.stringify(res.errors), /7A/); // human-readable class, not just hashes
+
+  // Same batch overlapping time conflict for p1 on different classes:
+  const overlapRoutines = [
+    mkSlot('o1', 'abs1', '09:00', '09:40', { className: '7A' }),
+    mkSlot('o2', 'abs1', '09:20', '10:00', { className: '9A' }),
+  ];
+  const overlap = planSaveAssignments({
+    date: DATE,
+    items: [
+      { routineSlotId: 'o1', proxyTeacherId: 'p1', status: 'ASSIGNED' },
+      { routineSlotId: 'o2', proxyTeacherId: 'p1', status: 'ASSIGNED' },
+    ],
+    teachers, routines: overlapRoutines, absences: [{ date: DATE, teacherId: 'abs1' }], assignments: [],
+  });
+  assert.equal(overlap.toCreate.length, 0);
+  assert.equal(overlap.errors.length, 1);
+  assert.match(overlap.errors[0].reasons.join(' '), /Time conflict/);
+
+  // Valid save: clean fields, no plan_ id, status defaults, non-cancelled only.
+  const ok = planSaveAssignments({
+    date: DATE,
+    items: [
+      { id: 'plan_99', routineSlotId: 's1', proxyTeacherId: 'p1', status: 'APPROVED', _meta: { junk: 1 } },
+      { id: 'plan_100', routineSlotId: 's3', proxyTeacherId: null, status: 'UNASSIGNED' },
+      { id: 'plan_101', routineSlotId: 's2', proxyTeacherId: 'p2', status: 'CANCELLED' },
+    ],
+    teachers, routines, absences: [{ date: DATE, teacherId: 'abs1' }], assignments: [],
+  });
+  assert.equal(ok.errors.length, 0);
+  assert.equal(ok.toCreate.length, 2);
+  for (const row of ok.toCreate) {
+    assert.equal('id' in row, false);
+    assert.notEqual(row.status, 'CANCELLED');
+    assert.ok(row.absentTeacherName);
+  }
+  assert.equal(ok.toCreate[0].status, 'APPROVED');
+  assert.equal(ok.toCreate[1].status, 'UNASSIGNED');
+
+  // Existing active assignment on class/date blocks new batch row regardless of version/slot:
+  const blocked = planSaveAssignments({
+    date: DATE,
+    items: [{ routineSlotId: 's2', proxyTeacherId: 'p1' }],
+    teachers, routines,
+    absences: [{ date: DATE, teacherId: 'abs1' }],
+    assignments: [{ id: 'as_1', date: DATE, routineSlotId: 's1', className: '7A', section: '', status: 'ASSIGNED', proxyTeacherId: 'p1' }],
+  });
+  assert.equal(blocked.toCreate.length, 0);
+  assert.equal(blocked.errors.length, 1);
+});
+
+test('buildDailyDashboard aligns workload counts with computeTeacherStats', () => {
+  const teachers = [mkTeacher('t1', 'One', ['Math'], { empId: '10001' })];
+  const assignments = [
+    { id: '1', date: DATE, proxyTeacherId: 't1', status: 'ASSIGNED' },
+    { id: '2', date: DATE, proxyTeacherId: 't1', status: 'CANCELLED' },
+  ];
+  const dash = buildDailyDashboard({ teachers, routines: [], assignments, absences: [], date: DATE });
+  assert.equal(dash.assignments, 1);
+  assert.equal(dash.totalAssignments, 2);
+  assert.equal(dash.byStatus.ASSIGNED, 1);
+  assert.equal(dash.workloads[0].proxy, 1);
+  assert.equal(dash.workloads[0].proxyTotal, 1);
+  assert.equal(dash.day, 'Sunday');
+});
+
+test('preserveHistoryAcrossSeed remaps legacy IDs and preserves non-seed-referenced history safely', () => {
+  const seedTeachers = [mkTeacher('emp_10009', 'Abdur Rahim', [], { empId: '10009' }), mkTeacher('extra_masfiha_mehjabin', 'Masfiha Mehjabin')];
+  const oldTeachers = [
+    mkTeacher('extra_abrahim', 'Ab. Rahim'),
+    mkTeacher('extra_sazedul', 'Sazedul'),
+    mkTeacher('emp_10009', 'Abdur Rahim', [], { empId: '10009' }),
+  ];
+  const absences = [
+    { id: 'ab1', date: DATE, teacherId: 'extra_abrahim' },
+    { id: 'ab2', date: DATE, teacherId: 'emp_10009' }, // duplicate after remap -> deduped
+  ];
+  const assignments = [
+    { id: 'as1', date: DATE, absentTeacherId: 'emp_10009', proxyTeacherId: 'extra_sazedul', status: 'ASSIGNED' },
+  ];
+  const out = preserveHistoryAcrossSeed({ absences, assignments, oldTeachers, seedTeachers });
+  assert.equal(out.absences.length, 1);
+  assert.equal(out.absences[0].teacherId, 'emp_10009');
+  assert.equal(out.assignments[0].proxyTeacherId, 'extra_sazedul');
+  assert.equal(out.extraStubs.length, 1);
+  assert.equal(out.extraStubs[0].id, 'extra_sazedul');
+  assert.equal(out.extraStubs[0].active, false);
+});

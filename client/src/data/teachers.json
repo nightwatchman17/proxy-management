@@ -1,979 +1,1261 @@
 [
   {
     "id": "emp_10040",
+    "empId": "10040",
     "name": "Farhana Akter",
+    "position": "Class Chief",
     "subjects": [
+      "Geology",
       "Science"
     ],
     "active": true,
-    "position": "Class Chief"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10042",
+    "empId": "10042",
     "name": "Hafizur Rahman",
+    "position": "Manager",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10133",
+    "empId": "10133",
     "name": "Jinat Afroz",
+    "position": "Class Leader",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Class leader"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10045",
+    "empId": "10045",
     "name": "Lipi",
-    "subjects": [
-      "Nursery"
-    ],
+    "position": "Class Leader",
+    "subjects": [],
     "active": true,
-    "position": "Class Leader"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10151",
+    "empId": "10151",
     "name": "Najmun Nahar",
-    "subjects": [
-      "Play"
-    ],
+    "position": "Class Teacher",
+    "subjects": [],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10111",
+    "empId": "10111",
     "name": "Md Delower Hossain (Bangla)",
+    "position": "Class Leader",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Class Leader"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10136",
+    "empId": "10136",
     "name": "Payel Sultana",
+    "position": "Class Teacher",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10158",
+    "empId": "10158",
     "name": "Md. Sazzad Hossain",
+    "position": "Class Teacher",
     "subjects": [
       "ICT"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10137",
+    "empId": "10137",
     "name": "Md. Al -Amin PhE",
+    "position": "Class Teacher",
     "subjects": [
       "Physical Education"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10123",
+    "empId": "10123",
     "name": "Zakaria Mondal",
+    "position": "Sub Coordinator",
     "subjects": [
       "English"
     ],
     "active": true,
-    "position": "Sub-Coordinator"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10068",
+    "empId": "10068",
     "name": "Salgi Mre",
-    "subjects": [],
+    "position": "Class Teacher",
+    "subjects": [
+      "Religion"
+    ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10154",
+    "empId": "10154",
     "name": "Misba Ul Haque Chowhdury",
+    "position": "Class Teacher",
     "subjects": [
       "English"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10124",
+    "empId": "10124",
     "name": "Md. Shohidul Islam",
+    "position": "Manager",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10167",
+    "empId": "10167",
     "name": "Md. Tanvir Hosain",
+    "position": "Class Teacher",
     "subjects": [
       "Religion"
     ],
     "active": true,
-    "position": "Class teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10098",
+    "empId": "10098",
     "name": "Shanzida Afroz Tithi",
+    "position": "Class Leader",
     "subjects": [
       "English"
     ],
     "active": true,
-    "position": "Class Leader"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10023",
+    "empId": "10023",
     "name": "Subrata Saha",
+    "position": "Manager",
     "subjects": [
-      "Art And Craft"
+      "Art"
     ],
     "active": true,
-    "position": "Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10118",
+    "empId": "10118",
     "name": "Sharmin Sultana",
+    "position": "Class Teacher",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10186",
+    "empId": "10186",
     "name": "Navana Afroz",
+    "position": "Subject Teacher",
     "subjects": [
       "ICT"
     ],
     "active": true,
-    "position": "Subject teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10184",
+    "empId": "10184",
     "name": "Mahamudul Hasan (Eng)",
+    "position": "Class Teacher",
     "subjects": [
-      "English",
-      "ICT"
+      "English"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10172",
+    "empId": "10172",
     "name": "Roni Chandra Barman",
+    "position": "Class Teacher",
     "subjects": [
       "Religion"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10021",
+    "empId": "10021",
     "name": "Golam Sarwar",
+    "position": "Class Teacher",
     "subjects": [
       "Religion"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10191",
+    "empId": "10191",
     "name": "Mahamudul Hoque (Ban)",
+    "position": "Class Teacher",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10024",
+    "empId": "10024",
     "name": "Towhidul Islam",
+    "position": "Sub Manager",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Sub-Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10117",
+    "empId": "10117",
     "name": "Md Rakib Hasan",
+    "position": "Class Teacher",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10178",
+    "empId": "10178",
     "name": "Jinan Ahmed",
+    "position": "Subject Teacher",
     "subjects": [
       "Science"
     ],
     "active": true,
-    "position": "Subject teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10083",
+    "empId": "10083",
     "name": "Mahmudur Rahman Manna",
+    "position": "Librarian",
     "subjects": [],
     "active": true,
-    "position": "Librarian"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10102",
+    "empId": "10102",
     "name": "Abdul Kayum",
+    "position": "Subject Teacher",
     "subjects": [
       "Religion"
     ],
     "active": true,
-    "position": "Subject teacher"
-  },
-  {
-    "id": "t_028",
-    "name": "All Support teachers",
-    "subjects": [],
-    "active": true,
-    "position": ""
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10063",
+    "empId": "10063",
     "name": "Mamunur Rashid",
-    "subjects": [],
-    "active": true,
-    "position": "Class Chief"
-  },
-  {
-    "id": "emp_10138",
-    "name": "Afrin Islam",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10135",
-    "name": "Md. Saiful Alam Siddiki",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "position": "Subject Coordinator"
-  },
-  {
-    "id": "emp_10190",
-    "name": "Md. Rasel Mahamud",
-    "subjects": [],
-    "active": true,
-    "position": "Subject teacher"
-  },
-  {
-    "id": "emp_10189",
-    "name": "Nazmul Hasan fahad",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "position": "Class teacher"
-  },
-  {
-    "id": "emp_10052",
-    "name": "Sukumar Devnath",
+    "position": "Class Chief",
     "subjects": [
       "English"
     ],
     "active": true,
-    "position": "Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10138",
+    "empId": "10138",
+    "name": "Afrin Islam",
+    "position": "",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10135",
+    "empId": "10135",
+    "name": "Md. Saiful Alam Siddiki",
+    "position": "Subject Coordinator",
+    "subjects": [
+      "Physics"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10190",
+    "empId": "10190",
+    "name": "Md. Rasel Mahamud",
+    "position": "Subject Teacher",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10189",
+    "empId": "10189",
+    "name": "Nazmul Hasan fahad",
+    "position": "Class Teacher",
+    "subjects": [
+      "Chemistry"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10052",
+    "empId": "10052",
+    "name": "Sukumar Devnath",
+    "position": "Manager",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10041",
+    "empId": "10041",
     "name": "Farid Alam",
+    "position": "Manager",
+    "subjects": [
+      "Biology",
+      "Science"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10156",
+    "empId": "10156",
+    "name": "MD. Nazmul Hasan Noman",
+    "position": "Sub Manager",
+    "subjects": [
+      "BGS"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10100",
+    "empId": "10100",
+    "name": "Md. Golam Mostafa",
+    "position": "Manager",
+    "subjects": [
+      "BGS"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10027",
+    "empId": "10027",
+    "name": "Farhana Hoque",
+    "position": "Subject Teacher",
     "subjects": [
       "Science"
     ],
     "active": true,
-    "position": "Manager"
-  },
-  {
-    "id": "emp_10156",
-    "name": "MD. Nazmul Hasan Noman",
-    "subjects": [
-      "BGS"
-    ],
-    "active": true,
-    "position": "Sub Manager"
-  },
-  {
-    "id": "emp_10100",
-    "name": "Md. Golam Mostafa",
-    "subjects": [
-      "BGS"
-    ],
-    "active": true,
-    "position": "Manager"
-  },
-  {
-    "id": "emp_10027",
-    "name": "Farhana Hoque",
-    "subjects": [],
-    "active": true,
-    "position": "Subject teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10162",
+    "empId": "10162",
     "name": "Raja Mafi Rahmatullah",
+    "position": "Sub Manager",
     "subjects": [
       "BGS"
     ],
     "active": true,
-    "position": "Sub Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10070",
+    "empId": "10070",
     "name": "Dipaon Sarker",
+    "position": "Sub Manager",
     "subjects": [
       "Agriculture"
     ],
     "active": true,
-    "position": "Sub Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10095",
+    "empId": "10095",
     "name": "Deluar Hosen",
+    "position": "Subject Teacher",
     "subjects": [
       "English"
     ],
     "active": true,
-    "position": "Subject Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10088",
+    "empId": "10088",
     "name": "Md. Al Amin Sheak",
-    "subjects": [],
-    "active": true,
-    "position": "Class Leader"
-  },
-  {
-    "id": "emp_10026",
-    "name": "Al-Amin Math",
+    "position": "Class Leader",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Manager"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10026",
+    "empId": "10026",
+    "name": "Al-Amin Math",
+    "position": "Manager",
+    "subjects": [
+      "Math"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10037",
+    "empId": "10037",
     "name": "Amirunnesa Binta Rahman",
+    "position": "Subject Teacher",
     "subjects": [],
     "active": true,
-    "position": "Subject teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10153",
+    "empId": "10153",
     "name": "Eti Akter",
+    "position": "Class Teacher",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10038",
+    "empId": "10038",
     "name": "Sanjida Sultana",
+    "position": "Class Teacher",
     "subjects": [
       "Math"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10188",
+    "empId": "10188",
     "name": "Mahamudul Hasan (ICT)",
+    "position": "Subject Teacher",
     "subjects": [
       "ICT"
     ],
     "active": true,
-    "position": "Subject Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10180",
+    "empId": "10180",
     "name": "Omar Faruk PhE",
+    "position": "Class Teacher",
     "subjects": [
-      "Physics",
       "Physical Education"
     ],
     "active": true,
-    "position": "Class teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10150",
+    "empId": "10150",
     "name": "MD Mohoshen Ali",
+    "position": "Class Teacher",
     "subjects": [
       "Bangla"
     ],
     "active": true,
-    "position": "Class Teacher"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "emp_10017",
+    "empId": "10017",
     "name": "Mamata Annie",
-    "subjects": [],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10187",
-    "name": "Jannatul Naum Shoma",
-    "subjects": [
-      "Agriculture"
-    ],
-    "active": true,
-    "position": "Class teacher"
-  },
-  {
-    "id": "emp_10016",
-    "name": "Farzana Merry",
-    "subjects": [
-      "Science/HS"
-    ],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10032",
-    "name": "Nasrin Ahmed",
-    "subjects": [
-      "Math"
-    ],
-    "active": true,
-    "position": "Sub Manager"
-  },
-  {
-    "id": "emp_10031",
-    "name": "Monsur Islam",
-    "subjects": [
-      "Accounting"
-    ],
-    "active": true,
-    "position": "Class Chief"
-  },
-  {
-    "id": "emp_10020",
-    "name": "Md. Mostafizur Rahman",
-    "subjects": [],
-    "active": true,
-    "position": "Sub-coordinator"
-  },
-  {
-    "id": "emp_10025",
-    "name": "Shanjib Kumar Paul",
-    "subjects": [],
-    "active": true,
-    "position": "Subject Coordinator"
-  },
-  {
-    "id": "emp_10149",
-    "name": "Faruqul Islam",
-    "subjects": [],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10019",
-    "name": "Riajul Hasan Raju",
-    "subjects": [
-      "English"
-    ],
-    "active": true,
-    "position": "Class Leader"
-  },
-  {
-    "id": "emp_10004",
-    "name": "Fatema Akter",
-    "subjects": [
-      "English"
-    ],
-    "active": true,
-    "position": "Class Leader"
-  },
-  {
-    "id": "emp_10195",
-    "name": "Misba Uz zaman",
-    "subjects": [],
-    "active": true,
-    "position": "Subject Teacher"
-  },
-  {
-    "id": "emp_10006",
-    "name": "Mesbaul Azom",
-    "subjects": [
-      "BGS/Ph.E/Career"
-    ],
-    "active": true,
-    "position": "Subject teacher"
-  },
-  {
-    "id": "emp_10018",
-    "name": "Munira Sultana",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "position": "Subject teacher"
-  },
-  {
-    "id": "emp_10179",
-    "name": "Ayash",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10108",
-    "name": "Md. Nazrul Islam",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "position": "Class teacher"
-  },
-  {
-    "id": "emp_10107",
-    "name": "Md. Rakibul Hasan",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10036",
-    "name": "Ripa Sarker",
-    "subjects": [
-      "Math"
-    ],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10071",
-    "name": "Rupali Rozario",
-    "subjects": [
-      "Religion Christian"
-    ],
-    "active": true,
-    "position": "Subject teacher"
-  },
-  {
-    "id": "emp_10155",
-    "name": "Md. Saiful Islam",
-    "subjects": [
-      "Math"
-    ],
-    "active": true,
-    "position": "Subject Teacher"
-  },
-  {
-    "id": "emp_10159",
-    "name": "Umme Hani",
-    "subjects": [],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10009",
-    "name": "Abdur Rahim Civics",
-    "subjects": [
-      "Civ/BGS"
-    ],
-    "active": true,
-    "position": "Subject Coordinator"
-  },
-  {
-    "id": "emp_10104",
-    "name": "Tonay Faisal",
-    "subjects": [],
-    "active": true,
-    "position": "Class Chief"
-  },
-  {
-    "id": "emp_10125",
-    "name": "Saidul Islam",
-    "subjects": [
-      "English"
-    ],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10087",
-    "name": "Omar Farooq",
-    "subjects": [],
-    "active": true,
-    "position": "Class Teacher"
-  },
-  {
-    "id": "emp_10157",
-    "name": "Mirza Mehrab Uddin",
-    "subjects": [],
-    "active": true,
-    "position": "Sub-Manager"
-  },
-  {
-    "id": "emp_10116",
-    "name": "Md. Sharif Hassan",
-    "subjects": [],
-    "active": true,
-    "position": "Sub-coordinator"
-  },
-  {
-    "id": "emp_10192",
-    "name": "Md.Shohel Rana",
-    "subjects": [
-      "Finance"
-    ],
-    "active": true,
-    "position": "Subject Teacher"
-  },
-  {
-    "id": "emp_10182",
-    "name": "Md.Ahasan Habib",
-    "subjects": [],
-    "active": true,
-    "position": "Demonstrator"
-  },
-  {
-    "id": "emp_10170",
-    "name": "Ruma Akter",
-    "subjects": [
-      "Mgt."
-    ],
-    "active": true,
-    "position": "Class teacher"
-  },
-  {
-    "id": "emp_10074",
-    "name": "Golam Hossain",
-    "subjects": [],
-    "active": true,
-    "position": "Manager, Head Officer"
-  },
-  {
-    "id": "emp_10075",
-    "name": "Nithua",
-    "subjects": [],
-    "active": true,
-    "position": "Sub Manager"
-  },
-  {
-    "id": "emp_10076",
-    "name": "Sengchi Mre",
-    "subjects": [],
-    "active": true,
-    "position": "Sub Manager"
-  },
-  {
-    "id": "emp_10077",
-    "name": "Abul Hasnat",
-    "subjects": [],
-    "active": true,
-    "position": "Sub Manager"
-  },
-  {
-    "id": "emp_10080",
-    "name": "Alamgir Hossain",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10119",
-    "name": "Md. Rasel Babu",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10120",
-    "name": "Md. Touhidul Islam-Acc",
-    "subjects": [
-      "Accounting"
-    ],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10121",
-    "name": "Sheikh Arif Hossain",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10134",
-    "name": "Nur Ashraful Alam",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10056",
-    "name": "Khokon Mia",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10171",
-    "name": "Angelo Martin",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "emp_10165",
-    "name": "Nowshin Tabassum",
-    "subjects": [],
-    "active": true,
-    "position": ""
-  },
-  {
-    "id": "extra_anisur",
-    "name": "Anisur",
-    "subjects": [
-      "English"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_chanchol",
-    "name": "Chanchol",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_mazharulmanik",
-    "name": "Mazharul Manik",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_alaminsheik",
-    "name": "Al amin Sheik",
-    "subjects": [
-      "Math"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_shorif",
-    "name": "Shorif",
-    "subjects": [
-      "Math"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_surovi",
-    "name": "Surovi",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_farhanahaque",
-    "name": "Farhana Haque",
-    "subjects": [
-      "Science"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_momota",
-    "name": "Momota",
+    "position": "Class Teacher",
     "subjects": [
       "Economics"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_farukul",
-    "name": "Farukul",
+    "id": "emp_10187",
+    "empId": "10187",
+    "name": "Jannatul Naum Shoma",
+    "position": "Class Teacher",
     "subjects": [
-      "BGS/GK"
+      "Agriculture"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_honey",
-    "name": "Honey",
-    "subjects": [
-      "Civics"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_mesbahuzzaman",
-    "name": "Mesbah Uz Zaman",
-    "subjects": [
-      "Religion"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_yusuf",
-    "name": "Yusuf",
-    "subjects": [
-      "Religion"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_meherab",
-    "name": "Meherab",
-    "subjects": [
-      "ICT"
-    ],
-    "active": true,
-    "source": "routine:NDMSC"
-  },
-  {
-    "id": "extra_ahsanhabib",
-    "name": "Ahsan Habib",
+    "id": "emp_10016",
+    "empId": "10016",
+    "name": "Farzana Merry",
+    "position": "Class Teacher",
     "subjects": [
       "Science"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_wahida",
-    "name": "Wahida",
+    "id": "emp_10032",
+    "empId": "10032",
+    "name": "Nasrin Ahmed",
+    "position": "Sub Manager",
     "subjects": [
-      "ICT"
+      "Math"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_shahadat",
-    "name": "Shahadat",
+    "id": "emp_10031",
+    "empId": "10031",
+    "name": "Monsur Islam",
+    "position": "Class Chief",
+    "subjects": [
+      "Accounting"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10020",
+    "empId": "10020",
+    "name": "Md. Mostafizur Rahman",
+    "position": "Sub Coordinator",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10025",
+    "empId": "10025",
+    "name": "Shanjib Kumar Paul",
+    "position": "Subject Coordinator",
+    "subjects": [
+      "Art",
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10149",
+    "empId": "10149",
+    "name": "Faruqul Islam",
+    "position": "Class Teacher",
+    "subjects": [
+      "BGS"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10019",
+    "empId": "10019",
+    "name": "Riajul Hasan Raju",
+    "position": "Class Leader",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10004",
+    "empId": "10004",
+    "name": "Fatema Akter",
+    "position": "Class Leader",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10195",
+    "empId": "10195",
+    "name": "Misba Uz zaman",
+    "position": "Subject Teacher",
     "subjects": [
       "Religion"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_abrahim",
-    "name": "Ab. Rahim",
+    "id": "emp_10006",
+    "empId": "10006",
+    "name": "Mesbaul Azom",
+    "position": "Subject Teacher",
     "subjects": [
+      "BGS"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10018",
+    "empId": "10018",
+    "name": "Munira Sultana",
+    "position": "Subject Teacher",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10179",
+    "empId": "10179",
+    "name": "Ayash",
+    "position": "Class Teacher",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10108",
+    "empId": "10108",
+    "name": "Md. Nazrul Islam",
+    "position": "Class Teacher",
+    "subjects": [
+      "Science"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10107",
+    "empId": "10107",
+    "name": "Md. Rakibul Hasan",
+    "position": "Class Teacher",
+    "subjects": [
+      "Science"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10036",
+    "empId": "10036",
+    "name": "Ripa Sarker",
+    "position": "Class Teacher",
+    "subjects": [
+      "Math"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10071",
+    "empId": "10071",
+    "name": "Rupali Rozario",
+    "position": "Subject Teacher",
+    "subjects": [
+      "Religion"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10155",
+    "empId": "10155",
+    "name": "Md. Saiful Islam",
+    "position": "Subject Teacher",
+    "subjects": [
+      "Math"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10159",
+    "empId": "10159",
+    "name": "Umme Hani",
+    "position": "Class Teacher",
+    "subjects": [
+      "BGS",
       "Civics"
     ],
     "active": true,
-    "source": "routine:NDMSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_iqbal",
-    "name": "Iqbal",
+    "id": "emp_10009",
+    "empId": "10009",
+    "name": "Abdur Rahim Civics",
+    "position": "Subject Coordinator",
     "subjects": [
-      "English"
+      "BGS",
+      "Civics"
     ],
     "active": true,
-    "source": "routine:JIDSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
-    "id": "extra_sazedul",
-    "name": "Sazedul",
+    "id": "emp_10104",
+    "empId": "10104",
+    "name": "Tonay Faisal",
+    "position": "Class Chief",
     "subjects": [
-      "English"
-    ],
-    "active": true,
-    "source": "routine:JIDSC"
-  },
-  {
-    "id": "extra_delowar",
-    "name": "Delowar",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:JIDSC"
-  },
-  {
-    "id": "extra_mahmudul",
-    "name": "Mahmudul",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:JIDSC"
-  },
-  {
-    "id": "extra_sanjib",
-    "name": "Sanjib",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:JIDSC"
-  },
-  {
-    "id": "extra_masfihamehjabin",
-    "name": "Masfiha Mehjabin",
-    "subjects": [
-      "Bangla"
-    ],
-    "active": true,
-    "source": "routine:JIDSC"
-  },
-  {
-    "id": "extra_faysal",
-    "name": "Faysal",
-    "subjects": [
+      "English",
       "Japanese Language"
     ],
     "active": true,
-    "source": "routine:JIDSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10125",
+    "empId": "10125",
+    "name": "Saidul Islam",
+    "position": "Class Teacher",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10087",
+    "empId": "10087",
+    "name": "Omar Farooq",
+    "position": "Class Teacher",
+    "subjects": [
+      "Physics"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10157",
+    "empId": "10157",
+    "name": "Mirza Mehrab Uddin",
+    "position": "Sub Manager",
+    "subjects": [
+      "ICT"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10116",
+    "empId": "10116",
+    "name": "Md. Sharif Hassan",
+    "position": "Sub Coordinator",
+    "subjects": [
+      "Math"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10192",
+    "empId": "10192",
+    "name": "Md.Shohel Rana",
+    "position": "Subject Teacher",
+    "subjects": [
+      "Finance"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10182",
+    "empId": "10182",
+    "name": "Md.Ahasan Habib",
+    "position": "Demonstrator",
+    "subjects": [
+      "Science"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10170",
+    "empId": "10170",
+    "name": "Ruma Akter",
+    "position": "Class Teacher",
+    "subjects": [
+      "Management"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10074",
+    "empId": "10074",
+    "name": "Golam Hossain",
+    "position": "Manager, Head Officer",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10075",
+    "empId": "10075",
+    "name": "Nithua",
+    "position": "Sub Manager",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10076",
+    "empId": "10076",
+    "name": "Sengchi Mre",
+    "position": "Sub Manager",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10077",
+    "empId": "10077",
+    "name": "Abul Hasnat",
+    "position": "Sub Manager",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10080",
+    "empId": "10080",
+    "name": "Alamgir Hossain",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10119",
+    "empId": "10119",
+    "name": "Md. Rasel Babu",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10120",
+    "empId": "10120",
+    "name": "Md. Touhidul Islam-Acc",
+    "position": "",
+    "subjects": [
+      "Accounting"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10121",
+    "empId": "10121",
+    "name": "Sheikh Arif Hossain",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10134",
+    "empId": "10134",
+    "name": "Nur Ashraful Alam",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10056",
+    "empId": "10056",
+    "name": "Khokon Mia",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10171",
+    "empId": "10171",
+    "name": "Angelo Martin",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "emp_10165",
+    "empId": "10165",
+    "name": "Nowshin Tabassum",
+    "position": "",
+    "subjects": [],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_anisur",
+    "empId": "",
+    "name": "Anisur",
+    "position": "",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_chanchol",
+    "empId": "",
+    "name": "Chanchol",
+    "position": "",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_masfiha_mehjabin",
+    "empId": "",
+    "name": "Masfiha Mehjabin",
+    "position": "",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_mazharul_manik",
+    "empId": "",
+    "name": "Mazharul Manik",
+    "position": "",
+    "subjects": [
+      "Bangla"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   },
   {
     "id": "extra_rojina",
+    "empId": "",
     "name": "Rojina",
+    "position": "",
     "subjects": [
       "Japanese Language"
     ],
     "active": true,
-    "source": "routine:JIDSC"
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_surovi",
+    "empId": "",
+    "name": "Surovi",
+    "position": "",
+    "subjects": [
+      "Science"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_wahida",
+    "empId": "",
+    "name": "Wahida",
+    "position": "",
+    "subjects": [
+      "ICT"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_shahadat",
+    "empId": "",
+    "name": "Shahadat",
+    "position": "",
+    "subjects": [
+      "Religion"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_yusuf",
+    "empId": "",
+    "name": "Yusuf",
+    "position": "",
+    "subjects": [
+      "Religion"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
+  },
+  {
+    "id": "extra_iqbal",
+    "empId": "",
+    "name": "Iqbal",
+    "position": "",
+    "subjects": [
+      "English"
+    ],
+    "active": true,
+    "maxDailyClasses": null,
+    "phone": "",
+    "email": ""
   }
 ]

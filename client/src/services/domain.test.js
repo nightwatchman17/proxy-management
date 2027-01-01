@@ -16,6 +16,7 @@ import {
   computeSummaryStats,
 } from './domain.js';
 import { buildTeacherDayLoad } from './validation.js';
+import { isValidDateString, shiftDate } from '../utils/format.js';
 
 const DATE = '2026-04-12'; // Sunday
 
@@ -309,4 +310,22 @@ test('computeSummaryStats aggregates all-time and date-scoped proxies plus today
   assert.equal(byId.t3.proxyToday, 1);
   assert.equal(byId.t3.absentCount, 1);
   assert.equal(byId.t1.earlyLeaveToday, 1);
+});
+
+test('date helpers validate ISO dates and shift across month/year boundaries', () => {
+  assert.equal(isValidDateString('2027-01-01'), true);
+  assert.equal(isValidDateString('2026-02-29'), false); // not a leap year
+  assert.equal(isValidDateString('2024-02-29'), true);
+  assert.equal(isValidDateString('2027-13-01'), false);
+  assert.equal(isValidDateString('01-01-2027'), false);
+  assert.equal(isValidDateString(''), false);
+  assert.equal(isValidDateString(null), false);
+
+  assert.equal(shiftDate('2027-01-01', 1), '2027-01-02');
+  assert.equal(shiftDate('2027-01-01', -1), '2026-12-31');
+  assert.equal(shiftDate('2027-03-01', -1), '2027-02-28');
+  assert.equal(shiftDate('2024-03-01', -1), '2024-02-29');
+  assert.equal(shiftDate('2027-12-31', 1), '2028-01-01');
+  assert.equal(shiftDate('bad-date', 1), null);
+  assert.equal(shiftDate(null, 1), null);
 });

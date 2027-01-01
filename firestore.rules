@@ -61,7 +61,8 @@ service cloud.firestore {
       return (doc.maxDailyClasses == null || doc.maxDailyClasses is number) &&
              (doc.classDedupeMigrated == null || doc.classDedupeMigrated is bool) &&
              (doc.seeded == null || doc.seeded is bool) &&
-             (doc.seedVersion == null || doc.seedVersion is number);
+             (doc.seedVersion == null || doc.seedVersion is number) &&
+             (doc.currentDate == null || doc.currentDate is string);
     }
 
     // IMPORTANT:

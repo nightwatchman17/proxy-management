@@ -10,7 +10,7 @@ import Assignments from './pages/Assignments.jsx';
 import History from './pages/History.jsx';
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
 import { repository } from './repositories/index.js';
-import { todayLocalISO } from './utils/format.js';
+import { todayLocalISO, isValidDateString } from './utils/format.js';
 
 export default function App() {
   return (
@@ -29,9 +29,14 @@ function AppShell() {
 
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
     repository.health()
       .then(setHealth)
       .catch((e) => setHealth({ ok: false, storageMode: 'localStorage', error: e.message }));
+    repository.settings?.getCurrentDate?.()
+      .then((d) => { if (!cancelled && isValidDateString(d)) setDate(d); })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [user]);
 
   const resetData = async () => {
@@ -42,7 +47,9 @@ function AppShell() {
     if (!window.confirm(msg)) return;
     try {
       await repository.reset();
+      await repository.settings?.setCurrentDate?.(todayLocalISO())?.catch?.(() => {});
       setStagedByDate({});
+      setDate(todayLocalISO());
       window.location.reload();
     } catch (err) {
       window.alert(`Reset failed: ${err.message}`);
@@ -61,6 +68,18 @@ function AppShell() {
     }));
     setStagedByDate((prev) => ({ ...prev, [targetDate]: rows }));
   }, []);
+
+  const persistDate = useCallback((next) => {
+    try {
+      repository.settings?.setCurrentDate?.(next)?.catch?.(() => {});
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleDateChange = useCallback((next) => {
+    if (!isValidDateString(next)) return;
+    setDate(next);
+    persistDate(next);
+  }, [persistDate]);
 
   const stagedCount = stagedByDate[date]?.length || 0;
 
@@ -81,7 +100,7 @@ function AppShell() {
       active={view}
       onNavigate={setView}
       date={date}
-      onDateChange={setDate}
+      onDateChange={handleDateChange}
       onReset={resetData}
       onSignOut={handleSignOut}
       health={health}

@@ -9,6 +9,7 @@
 import { isFirebaseConfigured } from '../firebase.js';
 import { repository as firebaseRepository } from './firebaseStore.js';
 import { readState, updateState, resetState, clone } from './store.js';
+import { todayLocalISO, isValidDateString } from '../utils/format.js';
 import { generateProxyPlan } from '../services/proxyEngine.js';
 import { buildTeacherDayLoad, validateCandidate, hasDuplicateActiveClassAssignment } from '../services/validation.js';
 import {
@@ -524,6 +525,21 @@ const dashboard = {
   },
 };
 
+const settings = {
+  async getCurrentDate() {
+    const state = readState();
+    const d = str(state.settings?.currentDate);
+    return isValidDateString(d) ? d : todayLocalISO();
+  },
+  async setCurrentDate(date) {
+    const d = str(date);
+    if (!isValidDateString(d)) return;
+    updateState((draft) => {
+      draft.settings = { ...(draft.settings || {}), currentDate: d };
+    });
+  },
+};
+
 export const repository = isFirebaseConfigured()
   ? firebaseRepository
   : {
@@ -534,6 +550,7 @@ export const repository = isFirebaseConfigured()
     absences,
     assignments,
     dashboard,
+    settings,
   };
 
 export default repository;

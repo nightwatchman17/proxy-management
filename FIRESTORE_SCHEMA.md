@@ -86,6 +86,7 @@ App settings. Single document with id `config`.
 |---|---|---|---|
 | `maxDailyClasses` | number | No | Default daily class limit (default 5) |
 | `classDedupeMigrated` | boolean | No | Migration flag |
+| `currentDate` | string | No | Currently selected working date (`YYYY-MM-DD`), synced across devices |
 
 ## Indexes required
 

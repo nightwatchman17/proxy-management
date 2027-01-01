@@ -9,6 +9,7 @@ import {
 import { db, isFirebaseConfigured } from '../firebase.js';
 import seedTeachers from '../data/teachers.json';
 import seedRoutines from '../data/routines.json';
+import { todayLocalISO, isValidDateString } from '../utils/format.js';
 import {
   buildTeacherDayLoad,
   validateCandidate,
@@ -125,6 +126,22 @@ async function getSettingsRaw() {
 async function getMaxLimit() {
   const settings = await getSettingsRaw();
   return Number.isFinite(settings.maxDailyClasses) ? settings.maxDailyClasses : 5;
+}
+
+async function getCurrentDate() {
+  const settings = await getSettingsRaw();
+  const d = str(settings.currentDate);
+  if (isValidDateString(d)) return d;
+  const today = todayLocalISO();
+  await setDoc(doc(db, COLLECTIONS.settings, 'config'), { currentDate: today }, { merge: true });
+  return today;
+}
+
+async function setCurrentDate(date) {
+  await requireFirebase();
+  const d = str(date);
+  if (!isValidDateString(d)) return;
+  await setDoc(doc(db, COLLECTIONS.settings, 'config'), { currentDate: d }, { merge: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -251,11 +268,15 @@ async function runSeed({ force = false, resetMaxDailyClasses = false } = {}) {
   const maxDailyClasses = !resetMaxDailyClasses && Number.isFinite(settingsData.maxDailyClasses)
     ? settingsData.maxDailyClasses
     : 5;
+  const currentDate = force || !isValidDateString(settingsData.currentDate)
+    ? todayLocalISO()
+    : settingsData.currentDate;
   await setDoc(settingsRef, {
     seeded: true,
     seedVersion: SEED_VERSION,
     classDedupeMigrated: true,
     maxDailyClasses,
+    currentDate,
   }, { merge: true });
 }
 
@@ -787,6 +808,11 @@ const dashboard = {
   },
 };
 
+const settings = {
+  getCurrentDate,
+  setCurrentDate,
+};
+
 export const repository = {
   health: async () => {
     await requireFirebase();
@@ -807,6 +833,7 @@ export const repository = {
   absences,
   assignments,
   dashboard,
+  settings,
 };
 
 export { ensureSeeded, runSeed };

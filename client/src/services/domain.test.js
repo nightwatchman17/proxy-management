@@ -14,9 +14,12 @@ import {
   buildDailyDashboard,
   normalizeAbsenceType,
   computeSummaryStats,
+  computePeriodSummary,
 } from './domain.js';
 import { buildTeacherDayLoad } from './validation.js';
-import { isValidDateString, shiftDate } from '../utils/format.js';
+import {
+  isValidDateString, shiftDate, ytdRange, monthRange, sortByDir,
+} from '../utils/format.js';
 
 const DATE = '2026-04-12'; // Sunday
 
@@ -328,4 +331,66 @@ test('date helpers validate ISO dates and shift across month/year boundaries', (
   assert.equal(shiftDate('2027-12-31', 1), '2028-01-01');
   assert.equal(shiftDate('bad-date', 1), null);
   assert.equal(shiftDate(null, 1), null);
+});
+
+test('ytdRange and monthRange compute inclusive, UTC-safe bounds', () => {
+  assert.deepEqual(ytdRange('2027-03-15'), { fromDate: '2027-01-01', toDate: '2027-03-15' });
+  assert.deepEqual(ytdRange('2027-01-01'), { fromDate: '2027-01-01', toDate: '2027-01-01' });
+  assert.deepEqual(ytdRange('invalid'), { fromDate: null, toDate: null });
+
+  assert.deepEqual(monthRange('2027-01'), { fromDate: '2027-01-01', toDate: '2027-01-31' });
+  assert.deepEqual(monthRange('2027-02'), { fromDate: '2027-02-01', toDate: '2027-02-28' });
+  assert.deepEqual(monthRange('2028-02'), { fromDate: '2028-02-01', toDate: '2028-02-29' }); // leap year
+  assert.deepEqual(monthRange('2027-12'), { fromDate: '2027-12-01', toDate: '2027-12-31' });
+  assert.deepEqual(monthRange('2027-13'), { fromDate: null, toDate: null });
+});
+
+test('computePeriodSummary respects inclusive [fromDate, toDate], ignores CANCELLED, and scopes absence types to the same range', () => {
+  const teachers = [
+    mkTeacher('t1', 'Alpha', [], { empId: '10001' }),
+    mkTeacher('t2', 'Beta', [], { empId: '10002' }),
+  ];
+  const assignments = [
+    { id: 'a1', date: '2026-12-31', proxyTeacherId: 't1', status: 'APPROVED' }, // before YTD start
+    { id: 'a2', date: '2027-01-01', proxyTeacherId: 't1', status: 'APPROVED' }, // boundary fromDate (counted)
+    { id: 'a3', date: '2027-01-15', proxyTeacherId: 't1', status: 'ASSIGNED' }, // inside (counted)
+    { id: 'a4', date: '2027-01-31', proxyTeacherId: 't1', status: 'CANCELLED' }, // cancelled (ignored)
+    { id: 'a5', date: '2027-01-20', proxyTeacherId: 't2', status: 'ASSIGNED' }, // other teacher
+    { id: 'a6', date: '2027-01-20', proxyTeacherId: null, status: 'UNASSIGNED' }, // no proxy teacher
+    { id: 'a7', date: '2027-02-01', proxyTeacherId: 't1', status: 'ASSIGNED' }, // after January
+    { id: 'a8', date: '2027-01-31', proxyTeacherId: 't2', status: 'APPROVED' }, // toDate boundary for January
+  ];
+  const absences = [
+    { id: 'ab1', date: '2027-01-05', teacherId: 't1', type: 'Early Leave' },
+    { id: 'ab2', date: '2027-01-06', teacherId: 't1', type: 'Late Coming' },
+    { id: 'ab3', date: '2027-01-31', teacherId: 't1', type: 'Absent' }, // boundary included
+    { id: 'ab4', date: '2026-12-20', teacherId: 't1', type: 'Absent' }, // before range
+    { id: 'ab5', date: '2027-02-03', teacherId: 't1', type: 'Early Leave' }, // after range
+  ];
+
+  const jan = computePeriodSummary({ teachers, assignments, absences, fromDate: '2027-01-01', toDate: '2027-01-31' });
+  const byId = Object.fromEntries(jan.map((r) => [r.id, r]));
+  assert.equal(byId.t1.proxyTotal, 2); // a2 + a3 only
+  assert.equal(byId.t2.proxyTotal, 2); // a5 + a8
+  assert.equal(byId.t1.earlyLeave, 1);
+  assert.equal(byId.t1.lateComing, 1);
+  assert.equal(byId.t1.absentCount, 1); // type 'Absent' only, not Early Leave/Late Coming
+
+  const ytd = ytdRange('2027-01-20');
+  const ytdRows = computePeriodSummary({ teachers, assignments, absences, ...ytd });
+  const ytdById = Object.fromEntries(ytdRows.map((r) => [r.id, r]));
+  assert.equal(ytdById.t1.proxyTotal, 2); // includes 1 Jan, excludes 31 Dec and Feb
+  assert.equal(ytdById.t2.proxyTotal, 1); // excludes 31 Jan (after toDate 20 Jan)
+});
+
+test('Summary default Emp ID sort is ascending numeric-aware with blank Emp IDs last', () => {
+  const rows = [
+    { id: 'e1', empId: '10195', name: 'Last numeric' },
+    { id: 'e2', empId: '10004', name: 'First numeric' },
+    { id: 'e3', empId: '10010', name: 'Middle numeric' },
+    { id: 'e4', empId: '', name: 'Blank B' },
+    { id: 'e5', empId: '', name: 'Blank A' },
+  ];
+  const sorted = sortByDir(rows, 'empId', 'asc', (r) => r.empId || '\uffff');
+  assert.deepEqual(sorted.map((r) => r.id), ['e2', 'e3', 'e1', 'e4', 'e5']);
 });

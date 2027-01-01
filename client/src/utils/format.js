@@ -41,6 +41,33 @@ export function monthLabel(dateStr) {
   return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+export function isValidMonthString(value) {
+  return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** Inclusive default summary range: 1 January of dateStr's year through dateStr. */
+export function ytdRange(dateStr) {
+  if (!isValidDateString(dateStr)) return { fromDate: null, toDate: null };
+  return { fromDate: `${dateStr.slice(0, 4)}-01-01`, toDate: dateStr };
+}
+
+/** Inclusive full calendar month range for a `YYYY-MM` value (UTC-safe, leap-year aware). */
+export function monthRange(monthStr) {
+  if (!isValidMonthString(monthStr)) return { fromDate: null, toDate: null };
+  const year = Number(monthStr.slice(0, 4));
+  const monthIndex = Number(monthStr.slice(5, 7)); // 1-based month number
+  const lastDay = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate();
+  return {
+    fromDate: `${monthStr}-01`,
+    toDate: `${monthStr}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
 export function formatDateLabel(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(`${dateStr}T00:00:00Z`);

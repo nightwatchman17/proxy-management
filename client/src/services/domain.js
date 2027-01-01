@@ -14,6 +14,7 @@ import {
   hasDuplicateActiveClassAssignment,
 } from './validation.js';
 import { toMinutes } from '../utils/time.js';
+import { isValidDateString } from '../utils/format.js';
 
 export const SEED_VERSION = 2;
 
@@ -327,35 +328,68 @@ export function computeTeacherStats({
  */
 export function computeSummaryStats({ teachers = [], assignments = [], absences = [], date = null }) {
   const today = str(date) || new Date().toISOString().slice(0, 10);
-  const proxyTotalMap = new Map();
-  const proxyTodayMap = new Map();
+  const allTimeRows = computePeriodSummary({ teachers, assignments, absences });
+  const todayRows = computePeriodSummary({ teachers, assignments, absences, fromDate: today, toDate: today });
+  return allTimeRows.map((row, i) => ({
+    id: row.id,
+    empId: row.empId,
+    name: row.name,
+    position: row.position,
+    active: row.active,
+    proxyTotal: row.proxyTotal,
+    proxyToday: todayRows[i].proxyTotal,
+    earlyLeaveToday: todayRows[i].earlyLeave,
+    lateComingToday: todayRows[i].lateComing,
+    absentCount: todayRows[i].absentCount,
+  }));
+}
+
+/**
+ * Inclusive [fromDate, toDate] per-teacher summary.
+ * - proxyTotal counts non-CANCELLED assignments with a proxyTeacherId in range
+ *   (matches computeTeacherStats proxyToday/proxyTotal rules).
+ * - earlyLeave / lateComing / absentCount are absence-type counts in the same range.
+ * Omitting bounds leaves that side open-ended.
+ */
+export function computePeriodSummary({ teachers = [], assignments = [], absences = [], fromDate = null, toDate = null }) {
+  const start = isValidDateString(fromDate) ? fromDate : null;
+  const end = isValidDateString(toDate) ? toDate : null;
+  const inPeriod = (d) => {
+    if (!isValidDateString(d)) return false;
+    if (start && d < start) return false;
+    if (end && d > end) return false;
+    return true;
+  };
+
+  const proxyCounts = new Map();
   for (const a of asArray(assignments)) {
-    if (!a.proxyTeacherId || a.status === 'CANCELLED') continue;
-    proxyTotalMap.set(a.proxyTeacherId, (proxyTotalMap.get(a.proxyTeacherId) || 0) + 1);
-    if (a.date === today) proxyTodayMap.set(a.proxyTeacherId, (proxyTodayMap.get(a.proxyTeacherId) || 0) + 1);
+    if (!a?.proxyTeacherId || a.status === 'CANCELLED') continue;
+    if (!inPeriod(a.date)) continue;
+    proxyCounts.set(a.proxyTeacherId, (proxyCounts.get(a.proxyTeacherId) || 0) + 1);
   }
-  const todayCount = new Map(); // teacherId -> { early, late, absent }
+
+  const absCounts = new Map(); // teacherId -> { early, late, absent }
   for (const a of asArray(absences)) {
-    if (a.date !== today) continue;
+    if (!a?.teacherId || !inPeriod(a.date)) continue;
     const type = normalizeAbsenceType(a.type);
-    if (!todayCount.has(a.teacherId)) todayCount.set(a.teacherId, { early: 0, late: 0, absent: 0 });
-    const c = todayCount.get(a.teacherId);
+    if (!absCounts.has(a.teacherId)) absCounts.set(a.teacherId, { early: 0, late: 0, absent: 0 });
+    const c = absCounts.get(a.teacherId);
     if (type === 'Early Leave') c.early += 1;
     else if (type === 'Late Coming') c.late += 1;
     else c.absent += 1;
   }
+
   return asArray(teachers).map((t) => {
-    const c = todayCount.get(t.id) || { early: 0, late: 0, absent: 0 };
+    const c = absCounts.get(t.id) || { early: 0, late: 0, absent: 0 };
     return {
       id: t.id,
       empId: t.empId || '',
       name: t.name || '',
       position: t.position || '',
       active: t.active !== false,
-      proxyTotal: proxyTotalMap.get(t.id) || 0,
-      proxyToday: proxyTodayMap.get(t.id) || 0,
-      earlyLeaveToday: c.early,
-      lateComingToday: c.late,
+      proxyTotal: proxyCounts.get(t.id) || 0,
+      earlyLeave: c.early,
+      lateComing: c.late,
       absentCount: c.absent,
     };
   });

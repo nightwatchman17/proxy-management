@@ -19,6 +19,28 @@ export function shiftDate(dateStr, days) {
   return d.toISOString().slice(0, 10);
 }
 
+export function addMonths(dateStr, months) {
+  if (!isValidDateString(dateStr)) return null;
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + Number(months));
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return d.toISOString().slice(0, 10);
+}
+
+export function startOfMonth(dateStr) {
+  if (!isValidDateString(dateStr)) return null;
+  return `${dateStr.slice(0, 7)}-01`;
+}
+
+export function monthLabel(dateStr) {
+  if (!isValidDateString(dateStr)) return '';
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
 export function formatDateLabel(dateStr) {
   if (!dateStr) return '—';
   const d = new Date(`${dateStr}T00:00:00Z`);

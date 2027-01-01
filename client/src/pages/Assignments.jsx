@@ -261,7 +261,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               <h2 className="text-lg font-semibold text-slate-100">Proxy assignments</h2>
               <span className="pill !py-0.5 text-xs">{day} · {formatDateLabel(date)}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-slate-300">
               {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date · Suggestions stay unsaved until you click <span className="font-semibold text-slate-200">Save all</span>.
             </p>
           </div>
@@ -345,7 +345,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               const t = teacherMap.get(a.teacherId);
               return (
                 <span key={a.id || a.teacherId} className="pill !py-0.5 text-xs" title={a.reason || ''}>
-                  {t?.empId && <span className="font-mono text-[10px] text-slate-500">{t.empId}</span>}
+                  {t?.empId && <span className="font-mono text-xs text-slate-300">{t.empId}</span>}
                   {t?.name || a.teacherId}
                 </span>
               );
@@ -360,7 +360,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       {/* Filters */}
       <div className="card flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input className="input !py-1.5 !pl-8 text-xs" placeholder="Filter by teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <select className="input w-auto !py-1.5 text-xs" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -381,7 +381,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="card-header !py-3.5">
           <div>
             <h3 className="section-title">Unsaved suggestions ({staged.length})</h3>
-            <p className="text-xs text-slate-400">Review, re-pick proxies, or approve here — changes apply to the database only when saved.</p>
+            <p className="text-xs text-slate-300">Review, re-pick proxies, or approve here — changes apply to the database only when saved.</p>
           </div>
           {staged.length > 0 && (
             <button type="button" className="btn-primary !py-1.5 text-xs" onClick={saveAll} disabled={busyKey !== null}>
@@ -412,10 +412,10 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               </thead>
               {stagedGroups.map((g) => (
                 <tbody key={g.key}>
-                  <tr className="bg-slate-800/70 hover:!bg-slate-800/70">
+                  <tr className="bg-[#253244] hover:!bg-[#253244]">
                     <td colSpan={6} className="border-y border-slate-700/60 px-3 py-1.5 text-xs font-semibold text-slate-200">
                       Absent: {g.title} {g.empId && <span className="ml-1 font-mono font-normal text-slate-400">(Emp ID {g.empId})</span>}
-                      <span className="ml-2 font-normal text-slate-500">· {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}</span>
+                      <span className="ml-2 font-normal text-slate-400">· {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}</span>
                     </td>
                   </tr>
                   {g.rows.map((row) => {
@@ -425,7 +425,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                       <tr key={row.id}>
                         <td className="table-td">
                           <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
-                          <div className="text-[11px] text-slate-500">{row.version} · {row.periodLabel}</div>
+                          <div className="text-xs text-slate-300">{row.version} · {row.periodLabel}</div>
                         </td>
                         <td className="table-td text-xs">{row.subject}</td>
                         <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
@@ -433,7 +433,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                           {row.proxyTeacherId ? (
                             <>
                               <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
-                              {proxyT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {proxyT.empId}</div>}
+                              {proxyT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {proxyT.empId}</div>}
                             </>
                           ) : (
                             <span className="text-xs font-medium text-amber-300">No proxy selected</span>
@@ -477,7 +477,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="card-header !py-3.5">
           <div>
             <h3 className="section-title">Saved assignments ({dash?.assignments ?? 0} active · {saved.length} total)</h3>
-            <p className="text-xs text-slate-400">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
+            <p className="text-xs text-slate-300">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -506,23 +506,23 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                   <tr key={row.id} className={isCancelled ? 'opacity-55' : ''}>
                     <td className="table-td">
                       <div className="font-medium text-slate-100">{row.absentTeacherName}</div>
-                      {absentT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {absentT.empId}</div>}
+                      {absentT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {absentT.empId}</div>}
                     </td>
                     <td className="table-td">
                       <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
-                      <div className="text-[11px] text-slate-500">{row.subject}{row.version ? ` · ${row.version}` : ''}</div>
+                      <div className="text-xs text-slate-300">{row.subject}{row.version ? ` · ${row.version}` : ''}</div>
                     </td>
                     <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
                     <td className="table-td">
                       {row.proxyTeacherId ? (
                         <>
                           <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
-                          {proxyT?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {proxyT.empId}</div>}
+                          {proxyT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {proxyT.empId}</div>}
                         </>
                       ) : <span className="text-xs text-amber-300">Unassigned</span>}
                     </td>
                     <td className="table-td"><StatusBadge status={row.status} /></td>
-                    <td className="table-td max-w-[160px] truncate text-xs text-slate-400" title={row.note || ''}>{row.note || '—'}</td>
+                    <td className="table-td max-w-[160px] truncate text-xs text-slate-300" title={row.note || ''}>{row.note || '—'}</td>
                     <td className="table-td">
                       {isCancelled ? (
                         <div className="flex justify-end">
@@ -565,17 +565,17 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       <div className="card p-4">
         <div className="mb-3 flex items-center justify-between">
           <h4 className="text-sm font-semibold text-slate-200">Teachers covering proxies on {formatDateLabel(date)}</h4>
-          <span className="text-xs text-slate-500">Saved rows only · Regular + proxy vs daily limit</span>
+          <span className="text-xs text-slate-300">Saved rows only · Regular + proxy vs daily limit</span>
         </div>
         {workloadPills.length === 0 ? (
-          <p className="text-xs text-slate-500">No saved proxy assignments yet for this date.</p>
+          <p className="text-xs text-slate-300">No saved proxy assignments yet for this date.</p>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {workloadPills.map((w) => (
-              <div key={w.teacherId} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/50 px-3 py-2">
+              <div key={w.teacherId} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-800 px-3 py-2">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-slate-200">{w.name}</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-300">
                     {w.empId ? `Emp ${w.empId} · ` : ''}+{w.proxy} prox{w.proxy === 1 ? 'y' : 'ies'} · {w.proxyTotal} all-time
                   </p>
                 </div>
@@ -618,7 +618,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                 })}
               </select>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-300">
               {proxyModal.kind === 'saved'
                 ? 'Saved changes are checked immediately against absence, daily limit, regular routine, and other proxy time conflicts. Approving or changing teacher in place keeps row count unchanged.'
                 : 'Suggestion changes are kept locally and re-validated against all other rows when you click Save all.'}

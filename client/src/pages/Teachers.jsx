@@ -218,7 +218,7 @@ export default function Teachers({ date }) {
         {/* Filters */}
         <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               className="input !pl-9"
               placeholder="Search name, Emp ID, subject…"
@@ -260,12 +260,12 @@ export default function Teachers({ date }) {
                 <EmptyState colSpan={7} title={loading ? 'Loading teachers…' : 'No teachers found'} description="Try clearing the search or switching filters." />
               ) : paged.map((t) => (
                 <tr key={t.id} className={!t.active ? 'opacity-60' : ''}>
-                  <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
+                  <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-400">—</span>}</td>
                   <td className="table-td">
                     <button type="button" onClick={() => openDetail(t)} className="text-left font-semibold text-slate-100 hover:text-blue-300">
                       {t.name}
                     </button>
-                    {!t.empId && <div className="text-[10px] text-slate-500">From routine sheet</div>}
+                    {!t.empId && <div className="text-xs text-slate-300">From routine sheet</div>}
                   </td>
                   <td className="table-td text-xs text-slate-300">{t.position || '—'}</td>
                   <td className="table-td">
@@ -274,9 +274,9 @@ export default function Teachers({ date }) {
                         <span key={s} className="badge bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-700">{s}</span>
                       ))}
                       {(t.subjects || []).length > 2 && (
-                        <span className="badge bg-slate-800/60 text-slate-400">+{t.subjects.length - 2}</span>
+                        <span className="badge bg-slate-700 text-slate-200">+{t.subjects.length - 2}</span>
                       )}
-                      {!(t.subjects || []).length && <span className="text-xs text-slate-500">—</span>}
+                      {!(t.subjects || []).length && <span className="text-xs text-slate-300">—</span>}
                     </div>
                   </td>
                   <td className="table-td text-center">
@@ -389,17 +389,17 @@ export default function Teachers({ date }) {
                 <span key={s} className="badge bg-blue-950/50 text-blue-200 ring-1 ring-inset ring-blue-800/40">{s}</span>
               ))}
               {(detail.teacher.phone || detail.teacher.email) && (
-                <span className="ml-auto text-xs text-slate-400">{[detail.teacher.phone, detail.teacher.email].filter(Boolean).join(' · ')}</span>
+                <span className="ml-auto text-xs text-slate-300">{[detail.teacher.phone, detail.teacher.email].filter(Boolean).join(' · ')}</span>
               )}
             </div>
 
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-[11px] uppercase text-slate-500">Proxy on date</p>
+              <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
+                <p className="text-xs uppercase text-slate-400">Proxy on date</p>
                 <p className="mt-1 text-xl font-bold text-slate-100">{detail.teacher.proxyTotal ?? '—'}</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-[11px] uppercase text-slate-500">Weekly slots</p>
+              <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
+                <p className="text-xs uppercase text-slate-400">Weekly slots</p>
                 <p className="mt-1 text-xl font-bold text-slate-100">{detail.routines.length}</p>
               </div>
             </div>
@@ -407,9 +407,9 @@ export default function Teachers({ date }) {
             <div>
               <h4 className="mb-2 text-sm font-semibold text-slate-200">Weekly routine ({detail.routines.length} slots)</h4>
               {detail.loading ? (
-                <p className="text-xs text-slate-400">Loading routine…</p>
+                <p className="text-xs text-slate-300">Loading routine…</p>
               ) : detail.routines.length === 0 ? (
-                <p className="rounded-lg border border-slate-800 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
+                <p className="rounded-lg border border-slate-800 bg-slate-800 px-4 py-3 text-xs text-slate-300">
                   This teacher has no routine slots in the imported workbook.
                 </p>
               ) : (
@@ -445,9 +445,9 @@ export default function Teachers({ date }) {
             <div>
               <h4 className="mb-2 text-sm font-semibold text-slate-200">Proxy history ({detail.proxies.filter((p) => p.status !== 'CANCELLED').length} active, {detail.proxies.length} total)</h4>
               {detail.loading ? (
-                <p className="text-xs text-slate-400">Loading proxy history…</p>
+                <p className="text-xs text-slate-300">Loading proxy history…</p>
               ) : detail.proxies.length === 0 ? (
-                <p className="text-xs text-slate-500">No proxy classes covered yet.</p>
+                <p className="text-xs text-slate-300">No proxy classes covered yet.</p>
               ) : (
                 <div className="max-h-64 overflow-auto rounded-lg border border-slate-800">
                   <table className="data-table">

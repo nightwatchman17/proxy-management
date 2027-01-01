@@ -1,10 +1,10 @@
 import React from 'react';
 
 const styles = {
-  ASSIGNED: 'bg-emerald-950/60 text-emerald-300 ring-1 ring-inset ring-emerald-700/40',
-  UNASSIGNED: 'bg-amber-950/60 text-amber-300 ring-1 ring-inset ring-amber-700/40',
-  APPROVED: 'bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-700/40',
-  CANCELLED: 'bg-slate-800 text-slate-400 ring-1 ring-inset ring-slate-700',
+  ASSIGNED: 'bg-emerald-950 text-emerald-200 ring-1 ring-inset ring-emerald-600/60',
+  UNASSIGNED: 'bg-amber-950 text-amber-200 ring-1 ring-inset ring-amber-600/60',
+  APPROVED: 'bg-blue-950 text-blue-200 ring-1 ring-inset ring-blue-500/60',
+  CANCELLED: 'bg-slate-700 text-slate-200 ring-1 ring-inset ring-slate-500/60',
 };
 
 const labels = {

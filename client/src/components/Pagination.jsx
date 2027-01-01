@@ -13,15 +13,15 @@ export default function Pagination({ page, pageSize, total, onPageChange, onPage
   for (let p = from; p <= to; p++) windowPages.push(p);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-600/60 px-4 py-3 text-xs text-slate-200">
       <div className="flex items-center gap-3">
         <span>
-          Showing <span className="font-semibold text-slate-200">{start}–{end}</span> of{' '}
-          <span className="font-semibold text-slate-200">{total}</span>
+          Showing <span className="font-semibold text-white">{start}–{end}</span> of{' '}
+          <span className="font-semibold text-white">{total}</span>
         </span>
         {onPageSizeChange && (
           <select
-            className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200"
+            className="rounded-md border border-slate-500 bg-[#1e293b] px-2 py-1.5 text-xs text-slate-100"
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             aria-label="Rows per page"
@@ -43,7 +43,7 @@ export default function Pagination({ page, pageSize, total, onPageChange, onPage
         {from > 1 && (
           <>
             <button type="button" className="btn-secondary !px-2.5 !py-1 text-xs" onClick={() => onPageChange(1)}>1</button>
-            {from > 2 && <span className="px-1 text-slate-500">…</span>}
+            {from > 2 && <span className="px-1 text-slate-400">…</span>}
           </>
         )}
         {windowPages.map((p) => (
@@ -60,7 +60,7 @@ export default function Pagination({ page, pageSize, total, onPageChange, onPage
         ))}
         {to < pages && (
           <>
-            {to < pages - 1 && <span className="px-1 text-slate-500">…</span>}
+            {to < pages - 1 && <span className="px-1 text-slate-400">…</span>}
             <button type="button" className="btn-secondary !px-2.5 !py-1 text-xs" onClick={() => onPageChange(pages)}>{pages}</button>
           </>
         )}

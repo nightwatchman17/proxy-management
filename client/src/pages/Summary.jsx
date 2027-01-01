@@ -91,51 +91,51 @@ export default function Summary({ date }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <Users className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Teachers</span>
+              <span className="text-xs uppercase">Teachers</span>
             </div>
             <p className="mt-1 text-xl font-bold tabular-nums text-slate-100">{rows.length}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <TrendingUp className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Total proxies</span>
+              <span className="text-xs uppercase">Total proxies</span>
             </div>
             <p className="mt-1 text-xl font-bold tabular-nums text-slate-100">{totals.proxyTotal}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <TrendingUp className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Proxies on date</span>
+              <span className="text-xs uppercase">Proxies on date</span>
             </div>
             <p className="mt-1 text-xl font-bold tabular-nums text-blue-300">{totals.proxyToday}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <CalendarClock className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Early leave</span>
+              <span className="text-xs uppercase">Early leave</span>
             </div>
             <p className={`mt-1 text-xl font-bold tabular-nums ${totals.earlyLeaveToday ? 'text-amber-300' : 'text-slate-500'}`}>{totals.earlyLeaveToday}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <Clock3 className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Late coming</span>
+              <span className="text-xs uppercase">Late coming</span>
             </div>
             <p className={`mt-1 text-xl font-bold tabular-nums ${totals.lateComingToday ? 'text-sky-300' : 'text-slate-500'}`}>{totals.lateComingToday}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <UserX className="h-3.5 w-3.5" />
-              <span className="text-[11px] uppercase">Absent</span>
+              <span className="text-xs uppercase">Absent</span>
             </div>
             <p className={`mt-1 text-xl font-bold tabular-nums ${totals.absentCount ? 'text-rose-300' : 'text-slate-500'}`}>{totals.absentCount}</p>
           </div>
         </div>
 
-        <p className="px-4 pb-3 text-[11px] text-slate-500">
+        <p className="px-4 pb-3 text-xs text-slate-300">
           {totals.teachersWithAbsences} teacher{totals.teachersWithAbsences === 1 ? '' : 's'} with absence types on this date.
           Counts include inactive teachers; only proxy assignments count toward totals.
         </p>
@@ -168,7 +168,7 @@ export default function Summary({ date }) {
                 const active = r.active !== false;
                 return (
                   <tr key={r.id} className={active ? '' : 'opacity-60'}>
-                    <td className="table-td font-mono text-xs font-semibold text-slate-200">{r.empId || <span className="font-sans text-slate-500">—</span>}</td>
+                    <td className="table-td font-mono text-xs font-semibold text-slate-200">{r.empId || <span className="font-sans text-slate-400">—</span>}</td>
                     <td className="table-td">
                       <span className="font-semibold text-slate-100">{r.name}</span>
                       {!active && <span className="ml-2 badge bg-slate-800 text-slate-400">Inactive</span>}
@@ -198,7 +198,7 @@ export default function Summary({ date }) {
                             title={`${r.proxyTotal} total proxies`}
                           />
                         </div>
-                        <span className="w-16 text-right text-[11px] tabular-nums text-slate-400">{r.proxyTotal} total</span>
+                        <span className="w-16 text-right text-xs tabular-nums text-slate-400">{r.proxyTotal} total</span>
                       </div>
                     </td>
                   </tr>
@@ -207,7 +207,7 @@ export default function Summary({ date }) {
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-300">
           <span>Sorted by {sort.key === 'proxyTotal' ? 'total proxies' : sort.key}. Click a column header to sort.</span>
           <span className="text-slate-400">{rows.length} teachers · {totals.proxyTotal} proxies all time</span>
         </div>

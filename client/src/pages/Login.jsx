@@ -36,16 +36,16 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0f172a] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#253244] px-4">
       <div className="w-full max-w-sm">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-xl">
+        <div className="rounded-xl border border-slate-500 bg-[#2e3c51] p-8 shadow-2xl">
           <div className="mb-6 flex flex-col items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow">
               <GraduationCap className="h-6 w-6" />
             </div>
             <div className="text-center">
               <h1 className="text-lg font-bold tracking-tight text-slate-100">Proxy Management</h1>
-              <p className="mt-1 text-xs text-slate-500">Sign in to continue</p>
+              <p className="mt-1 text-xs text-slate-300">Sign in to continue</p>
             </div>
           </div>
 
@@ -95,7 +95,7 @@ export default function Login() {
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-[11px] text-slate-600">
+        <p className="mt-4 text-center text-xs text-slate-600">
           Smart Teacher Proxy Management System
         </p>
       </div>

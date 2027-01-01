@@ -234,7 +234,7 @@ export default function Routines() {
 
         <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input className="input !pl-9" placeholder="Search teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select className="input" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}>
@@ -276,7 +276,7 @@ export default function Routines() {
                   <tr key={r.id}>
                     <td className="table-td">
                       <div className="font-semibold text-slate-100">{t?.name || r.teacherName || r.teacherId}</div>
-                      {t?.empId && <div className="font-mono text-[11px] text-slate-500">Emp ID {t.empId}</div>}
+                      {t?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {t.empId}</div>}
                     </td>
                     <td className="table-td">
                       <span className={`badge ${r.version === 'NDMSC' ? 'bg-blue-950/60 text-blue-300 ring-1 ring-inset ring-blue-800/40' : 'bg-violet-950/60 text-violet-300 ring-1 ring-inset ring-violet-800/40'}`}>
@@ -284,11 +284,11 @@ export default function Routines() {
                       </span>
                     </td>
                     <td className="table-td text-xs font-medium">{r.day}</td>
-                    <td className="table-td text-xs text-slate-400">{r.periodLabel || '—'}</td>
+                    <td className="table-td text-xs text-slate-300">{r.periodLabel || '—'}</td>
                     <td className="table-td font-semibold text-slate-100">{r.className}{r.section ? ` · ${r.section}` : ''}</td>
                     <td className="table-td text-xs">{r.subject}</td>
                     <td className="table-td font-mono text-xs text-slate-200">{r.startTime}–{r.endTime}</td>
-                    <td className="table-td text-xs text-slate-400">{r.room || '—'}</td>
+                    <td className="table-td text-xs text-slate-300">{r.room || '—'}</td>
                     <td className="table-td">
                       <div className="flex items-center justify-end gap-1">
                         <button type="button" className="icon-btn" title="Edit slot" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" /></button>

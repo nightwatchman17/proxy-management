@@ -40,10 +40,7 @@ function AppShell() {
   }, [user]);
 
   const resetData = async () => {
-    const isFirestore = health?.storageMode === 'firestore';
-    const msg = isFirestore
-      ? 'Reset Firestore to the Excel workbook seed?\n\nThis deletes ALL saved absences, assignments, and custom teacher/routine edits in Firebase, then re-imports the 99 teachers and routines. Continue?'
-      : 'Reset local browser data to the Excel workbook seed?\n\nThis clears local absences, assignments, and edits, then re-imports the 99 teachers and routines. Continue?';
+    const msg = 'Reset all data to the original Excel workbook?\n\nThis will remove saved absences, proxy assignments, and any teacher/routine changes, then restore the original 99 teachers and routines.';
     if (!window.confirm(msg)) return;
     try {
       await repository.reset();
@@ -85,7 +82,7 @@ function AppShell() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0f172a]">
+      <div className="flex min-h-screen items-center justify-center bg-[#253244]">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-blue-500" />
       </div>
     );

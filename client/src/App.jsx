@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Teachers from './pages/Teachers.jsx';
 import Routines from './pages/Routines.jsx';
 import Absences from './pages/Absences.jsx';
+import Summary from './pages/Summary.jsx';
 import Assignments from './pages/Assignments.jsx';
 import History from './pages/History.jsx';
 import { AuthProvider, useAuth } from './auth/AuthContext.jsx';
@@ -96,6 +97,7 @@ function AppShell() {
           onPlanGenerated={handlePlanGenerated}
         />
       )}
+      {view === 'summary' && <Summary date={date} />}
       {view === 'assignments' && (
         <Assignments
           date={date}

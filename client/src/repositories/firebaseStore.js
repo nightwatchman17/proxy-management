@@ -35,6 +35,8 @@ import {
   recommendProxyForRow,
   resolveAssignmentSlot,
   buildDailyDashboard,
+  normalizeAbsenceType,
+  computeSummaryStats,
 } from '../services/domain.js';
 
 const COLLECTIONS = {
@@ -406,14 +408,26 @@ const absences = {
     return items.sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId));
   },
 
-  async set(date, teacherIds, reason = undefined) {
+  async set(date, entries, reason = undefined) {
     await ensureSeeded();
     if (!date) throw new Error('date is required');
-    const idList = [...new Set(asArray(teacherIds).map(str).filter(Boolean))];
+    const idList = [...new Set(asArray(entries).map((e) => (typeof e === 'string' ? e : str(e && e.teacherId))).filter(Boolean))];
     const idSet = new Set(idList);
     const all = await fetchCollection('absences');
     const existingForDate = all.filter((a) => a.date === date);
     const now = new Date().toISOString();
+
+    const typeMap = new Map();
+    const reasonMap = new Map();
+    for (const e of asArray(entries)) {
+      if (typeof e === 'string') {
+        typeMap.set(e, 'Absent');
+        if (reason !== undefined) reasonMap.set(e, str(reason));
+      } else if (e && e.teacherId) {
+        typeMap.set(str(e.teacherId), normalizeAbsenceType(e.type));
+        if (e.reason !== undefined && e.reason !== null && str(e.reason) !== '') reasonMap.set(str(e.teacherId), str(e.reason));
+      }
+    }
 
     const toWrite = [];
     const toDelete = [];
@@ -426,14 +440,20 @@ const absences = {
         continue;
       }
       keptTeacherIds.add(a.teacherId);
-      const nextReason = reason !== undefined ? str(reason) : str(a.reason);
-      const docData = { id: a.id, date, teacherId: a.teacherId, reason: nextReason, createdAt: a.createdAt || now };
+      const nextType = typeMap.has(a.teacherId) ? typeMap.get(a.teacherId) : normalizeAbsenceType(a.type);
+      const nextReason = reasonMap.has(a.teacherId) ? reasonMap.get(a.teacherId) : str(a.reason);
+      const docData = { id: a.id, date, teacherId: a.teacherId, type: nextType, reason: nextReason, createdAt: a.createdAt || now };
       toWrite.push(docData);
       nextForDate.push(docData);
     }
     for (const teacherId of idList) {
       if (keptTeacherIds.has(teacherId)) continue;
-      const docData = { id: uid('a'), date, teacherId, reason: reason !== undefined ? str(reason) : '', createdAt: now };
+      const docData = {
+        id: uid('a'), date, teacherId,
+        type: typeMap.get(teacherId) || 'Absent',
+        reason: reasonMap.has(teacherId) ? reasonMap.get(teacherId) : '',
+        createdAt: now,
+      };
       toWrite.push(docData);
       nextForDate.push(docData);
     }

@@ -1,16 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, Save, Sparkles, CheckSquare, Square, X, AlertCircle,
-  Loader2, UserX, CheckCircle2,
+  Loader2, UserX, CheckCircle2, CalendarClock, Clock3,
 } from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
 import { formatDateLabel, formatErrorList, DAY_FROM_DATE } from '../utils/format.js';
+import { ABSENCE_TYPES, normalizeAbsenceType } from '../services/domain.js';
+
+const TYPE_META = {
+  'Absent': { Icon: UserX, className: 'border-rose-800/50 bg-rose-950/30 text-rose-300', active: 'border-rose-500 bg-rose-600 text-white ring-rose-400' },
+  'Early Leave': { Icon: CalendarClock, className: 'border-amber-800/50 bg-amber-950/30 text-amber-300', active: 'border-amber-500 bg-amber-600 text-white ring-amber-400' },
+  'Late Coming': { Icon: Clock3, className: 'border-sky-800/50 bg-sky-950/30 text-sky-300', active: 'border-sky-500 bg-sky-600 text-white ring-sky-400' },
+};
 
 export default function Absences({ date, onDone, onPlanGenerated }) {
   const [teachers, setTeachers] = useState([]);
   const [routines, setRoutines] = useState([]);
   const [savedAbsences, setSavedAbsences] = useState([]);
-  const [selected, setSelected] = useState(() => new Set());
+  // Map<teacherId, 'Absent'|'Early Leave'|'Late Coming'> — any entry = selected
+  const [types, setTypes] = useState(() => new Map());
   const [reason, setReason] = useState('');
   const [reasonDirty, setReasonDirty] = useState(false);
 
@@ -54,7 +62,11 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
         const list = await api.absences.list({ date });
         if (cancelled) return;
         setSavedAbsences(list);
-        setSelected(new Set(list.map((a) => a.teacherId)));
+        const map = new Map();
+        for (const a of list) {
+          map.set(a.teacherId, normalizeAbsenceType(a.type));
+        }
+        setTypes(map);
         const reasons = [...new Set(list.map((a) => (a.reason || '').trim()).filter(Boolean))];
         setReason(reasons.length === 1 ? reasons[0] : '');
         setReasonDirty(false);
@@ -90,15 +102,14 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   }, [routines, day]);
 
   const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
-  const savedByTeacher = useMemo(() => new Map(savedAbsences.map((a) => [a.teacherId, a])), [savedAbsences]);
 
   // Show active teachers plus any inactive teacher currently selected (so they can be unchecked).
   const visibleTeachers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return teachers
-      .filter((t) => t.active || selected.has(t.id))
+      .filter((t) => t.active || types.has(t.id))
       .filter((t) => {
-        if (onlySelected && !selected.has(t.id)) return false;
+        if (onlySelected && !types.has(t.id)) return false;
         if (positionFilter !== 'ALL' && (t.position || '') !== positionFilter) return false;
         if (subjectFilter !== 'ALL' && !(t.subjects || []).includes(subjectFilter)) return false;
         if (q) {
@@ -108,10 +119,10 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
         return true;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [teachers, selected, search, positionFilter, subjectFilter, onlySelected]);
+  }, [teachers, types, search, positionFilter, subjectFilter, onlySelected]);
 
   const visibleIds = useMemo(() => visibleTeachers.map((t) => t.id), [visibleTeachers]);
-  const selectedVisibleCount = visibleIds.filter((id) => selected.has(id)).length;
+  const selectedVisibleCount = visibleIds.filter((id) => types.has(id)).length;
   const allVisibleSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
 
   useEffect(() => {
@@ -120,44 +131,48 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
     }
   }, [selectedVisibleCount, allVisibleSelected]);
 
-  const toggleOne = (id) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+  // Set (or clear) a teacher's absence type. Clicking the active type clears it.
+  const setType = (id, type) => {
+    setTypes((prev) => {
+      const next = new Map(prev);
+      if (next.get(id) === type) next.delete(id);
+      else next.set(id, type);
       return next;
     });
   };
 
   const toggleAllVisible = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
+    setTypes((prev) => {
+      const next = new Map(prev);
       if (allVisibleSelected) {
         for (const id of visibleIds) next.delete(id);
       } else {
-        for (const id of visibleIds) next.add(id);
+        for (const id of visibleIds) next.set(id, 'Absent');
       }
       return next;
     });
   };
 
   const selectVisible = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      for (const id of visibleIds) next.add(id);
+    setTypes((prev) => {
+      const next = new Map(prev);
+      for (const id of visibleIds) next.set(id, 'Absent');
       return next;
     });
   };
+
+  const buildEntries = () => [...types.entries()].map(([teacherId, type]) => ({ teacherId, type }));
 
   const saveOnly = async () => {
     setBusy('save');
     setError(null);
     setSuccess('');
     try {
-      const saved = await api.absences.set(date, [...selected], reasonDirty ? reason : undefined);
+      const saved = await api.absences.set(date, buildEntries(), reasonDirty ? reason : undefined);
       setSavedAbsences(saved);
-      setSelected(new Set(saved.map((a) => a.teacherId)));
+      setTypes(new Map(saved.map((a) => [a.teacherId, normalizeAbsenceType(a.type)])));
       setReasonDirty(false);
-      setSuccess(`Saved ${saved.length} absence${saved.length === 1 ? '' : 's'} for ${formatDateLabel(date)}. Per-teacher reasons were preserved.`);
+      setSuccess(`Saved ${saved.length} absence record${saved.length === 1 ? '' : 's'} for ${formatDateLabel(date)}. Per-teacher reasons were preserved.`);
     } catch (e) {
       setError(formatErrorList(e));
     } finally {
@@ -170,8 +185,8 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
     setError(null);
     setSuccess('');
     try {
-      await api.absences.set(date, [...selected], reasonDirty ? reason : undefined);
-      const plan = await api.assignments.generate(date, [...selected]);
+      await api.absences.set(date, buildEntries(), reasonDirty ? reason : undefined);
+      const plan = await api.assignments.generate(date, [...types.keys()]);
       onPlanGenerated?.(date, plan);
       onDone?.();
     } catch (e) {
@@ -180,14 +195,13 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
     }
   };
 
-  const selectedList = useMemo(
-    () => [...selected].map((id) => teacherMap.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)),
-    [selected, teacherMap]
-  );
+  const selectedList = useMemo(() => {
+    return [...types.entries()].map(([id, type]) => ({ teacher: teacherMap.get(id), type })).filter((x) => x.teacher);
+  }, [types, teacherMap]);
 
   return (
     <div>
-      {/* TOP STICKY SAVE BAR — always visible right under the fixed h-16 header, never requires scrolling */}
+      {/* TOP STICKY SAVE BAR */}
       <div className="sticky top-16 z-20 -mx-4 -mt-5 mb-5 border-b border-slate-700 bg-slate-900/95 shadow-lg shadow-slate-950/50 backdrop-blur sm:-mx-6 sm:-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -197,7 +211,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-100">Mark absences</h2>
-                <span className="badge bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-700/40">{selected.size} selected</span>
+                <span className="badge bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-700/40">{types.size} selected</span>
               </div>
               <p className="text-xs text-slate-400">{day} · {formatDateLabel(date)}{loading ? ' · loading saved absences…' : ''}</p>
             </div>
@@ -218,7 +232,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
               className="btn-primary !px-4 !py-2.5"
               onClick={saveAndGenerate}
               disabled={busy !== null || loading}
-              title="Save selected absences and generate proxy suggestions to review"
+              title="Save selected absences (with types) and generate proxy suggestions to review"
             >
               {busy === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy === 'generate' ? 'Generating proxies…' : 'Save & generate proxies'}
@@ -244,10 +258,10 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             <option value="ALL">All subjects</option>
             {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={selectVisible} title={`Select all ${visibleIds.length} teachers currently shown`}>
+          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={selectVisible} title={`Select all ${visibleIds.length} teachers currently shown (as Absent)`}>
             <CheckSquare className="h-3.5 w-3.5" /> Select visible ({visibleIds.length})
           </button>
-          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={() => setSelected(new Set())} disabled={!selected.size}>
+          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={() => setTypes(new Map())} disabled={!types.size}>
             <Square className="h-3.5 w-3.5" /> Clear all
           </button>
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
@@ -282,23 +296,28 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
         </div>
       )}
 
-      {/* Selected chips summary */}
+      {/* Selected chips summary with type */}
       {selectedList.length > 0 && (
         <div className="card mb-4 p-3">
           <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
-            <span>Selected absent teachers ({selectedList.length})</span>
+            <span>Selected teachers ({selectedList.length}) — click a type to change, click active again to clear</span>
             <span>Click × to remove before saving</span>
           </div>
           <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-            {selectedList.map((t) => (
-              <span key={t.id} className="inline-flex items-center gap-1.5 rounded-full border border-rose-800/40 bg-rose-950/30 px-2.5 py-1 text-xs text-rose-200">
-                {t.empId && <span className="font-mono text-[10px] text-rose-300/80">{t.empId}</span>}
-                {t.name}
-                <button type="button" onClick={() => toggleOne(t.id)} className="rounded-full p-0.5 hover:bg-rose-900/50" aria-label={`Remove ${t.name}`}>
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
+            {selectedList.map(({ teacher, type }) => {
+              const meta = TYPE_META[type];
+              const Icon = meta.Icon;
+              return (
+                <span key={teacher.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${meta.className}`}>
+                  {teacher.empId && <span className="font-mono text-[10px] opacity-70">{teacher.empId}</span>}
+                  {teacher.name}
+                  <span className="font-semibold opacity-70">{type === 'Absent' ? 'Absent' : type === 'Early Leave' ? 'EL' : 'LC'}</span>
+                  <button type="button" onClick={() => setType(teacher.id, type)} className="rounded-full p-0.5 hover:bg-black/20" aria-label={`Clear ${teacher.name}`}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              );
+            })}
           </div>
         </div>
       )}
@@ -324,7 +343,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                 <th className="table-th">Position</th>
                 <th className="table-th">Subjects</th>
                 <th className="table-th">Regular on {day?.slice(0, 3)}</th>
-                <th className="table-th">Saved note</th>
+                <th className="table-th">Type</th>
               </tr>
             </thead>
             <tbody>
@@ -335,32 +354,31 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                   </td>
                 </tr>
               ) : visibleTeachers.map((t) => {
-                const isSel = selected.has(t.id);
+                const type = types.get(t.id);
                 const daySlots = slotsByTeacher.get(t.id) || [];
-                const saved = savedByTeacher.get(t.id);
                 return (
                   <tr
                     key={t.id}
-                    onClick={() => toggleOne(t.id)}
-                    className={`cursor-pointer ${isSel ? 'bg-blue-600/10 hover:bg-blue-600/15' : ''}`}
+                    className={`cursor-pointer ${type ? 'bg-blue-600/10 hover:bg-blue-600/15' : ''}`}
+                    onClick={() => { if (type) setType(t.id, type); }}
                   >
                     <td className="table-td text-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
-                        checked={isSel}
-                        onChange={() => toggleOne(t.id)}
+                        checked={Boolean(type)}
+                        onChange={() => (type ? setType(t.id, type) : setType(t.id, 'Absent'))}
                         className="h-4 w-4 cursor-pointer rounded border-slate-600"
-                        aria-label={`Mark ${t.name} absent`}
+                        aria-label={`Mark ${t.name}`}
                       />
                     </td>
                     <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
                     <td className="table-td">
-                      <span className={`font-semibold ${isSel ? 'text-blue-200' : 'text-slate-100'}`}>{t.name}</span>
+                      <span className={`font-semibold ${type ? 'text-blue-200' : 'text-slate-100'}`}>{t.name}</span>
                       {!t.active && <span className="ml-2 badge bg-slate-800 text-slate-400">Inactive</span>}
                     </td>
                     <td className="table-td text-xs text-slate-300">{t.position || '—'}</td>
                     <td className="table-td">
-                      <div className="flex max-w-[220px] flex-wrap gap-1">
+                      <div className="flex max-w-[200px] flex-wrap gap-1">
                         {(t.subjects || []).slice(0, 3).map((s) => (
                           <span key={s} className="badge bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-700">{s}</span>
                         ))}
@@ -376,7 +394,30 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                         </span>
                       </div>
                     </td>
-                    <td className="table-td text-xs text-slate-400">{saved?.reason || (isSel ? <span className="text-blue-300">Newly selected</span> : '—')}</td>
+                    <td className="table-td" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1">
+                        {ABSENCE_TYPES.map((tname) => {
+                          const meta = TYPE_META[tname];
+                          const Icon = meta.Icon;
+                          const active = type === tname;
+                          return (
+                            <button
+                              key={tname}
+                              type="button"
+                              onClick={() => setType(t.id, tname)}
+                              title={tname}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                active ? meta.active : `${meta.className} hover:opacity-80`
+                              }`}
+                            >
+                              <Icon className="h-3 w-3" />
+                              <span className="hidden lg:inline">{tname}</span>
+                              <span className="lg:hidden">{tname === 'Absent' ? 'A' : tname === 'Early Leave' ? 'EL' : 'LC'}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
                   </tr>
                 );
               })}
@@ -384,7 +425,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
           </table>
         </div>
         <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-500">
-          <span>Showing {visibleTeachers.length} teachers · Click a row to toggle absence</span>
+          <span>Showing {visibleTeachers.length} teachers · Pick a type per teacher (click active again to clear)</span>
           <button type="button" className="font-semibold text-blue-400 hover:text-blue-300" onClick={saveAndGenerate} disabled={busy !== null || loading}>
             Save & generate proxies ↑
           </button>

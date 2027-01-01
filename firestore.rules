@@ -33,6 +33,7 @@ service cloud.firestore {
       return doc.date is string &&
              doc.teacherId is string &&
              (doc.reason == null || doc.reason is string) &&
+             (doc.type == null || doc.type is string) &&
              doc.createdAt is string;
     }
 

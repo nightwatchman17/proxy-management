@@ -21,6 +21,18 @@ export const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursd
 export const WORK_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 export const HHMM_RE = /^\d{2}:\d{2}$/;
 
+export const ABSENCE_TYPES = ['Absent', 'Early Leave', 'Late Coming'];
+
+/** Normalize any absence-type input to one of ABSENCE_TYPES. */
+export function normalizeAbsenceType(type) {
+  const t = String(type ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (['early leave', 'early-leave', 'el'].includes(t)) return 'Early Leave';
+  if (['late coming', 'late-coming', 'lc'].includes(t)) return 'Late Coming';
+  return 'Absent';
+}
+
+export const ABSENCE_TYPE_SHORT = { 'Absent': 'A', 'Early Leave': 'EL', 'Late Coming': 'LC' };
+
 export const asArray = (v) => (Array.isArray(v) ? v : []);
 export const str = (v) => String(v ?? '').trim();
 export const list = (v) => {
@@ -189,7 +201,7 @@ export function preserveHistoryAcrossSeed({ absences = [], assignments = [], old
 
   const mappedAbsences = asArray(absences).map((a) => {
     const teacherId = mapId(a.teacherId);
-    return { ...a, teacherId };
+    return { ...a, teacherId, type: normalizeAbsenceType(a.type) };
   });
   // Dedupe absences on (date, teacherId) keeping earliest created.
   const sortedMappedAbsences = [...mappedAbsences].sort((a, b) =>
@@ -275,12 +287,21 @@ export function computeTeacherStats({
   }
 
   const absentSet = new Set(asArray(absences).filter((a) => a.date === target).map((a) => a.teacherId));
+  const absentByType = new Map(); // teacherId -> { Absent, Early Leave, Late Coming }
+  for (const a of asArray(absences)) {
+    if (a.date !== target) continue;
+    const type = normalizeAbsenceType(a.type);
+    if (!absentByType.has(a.teacherId)) absentByType.set(a.teacherId, { 'Absent': 0, 'Early Leave': 0, 'Late Coming': 0 });
+    const m = absentByType.get(a.teacherId);
+    m[type] = (m[type] || 0) + 1;
+  }
 
   return asArray(teachers).map((t) => {
     const regularToday = regularTodayMap.get(t.id) || 0;
     const weeklyRegular = weeklyRegularMap.get(t.id) || 0;
     const proxyToday = proxyTodayMap.get(t.id) || 0;
     const proxyTotal = proxyTotalMap.get(t.id) || 0;
+    const counts = absentByType.get(t.id) || { 'Absent': 0, 'Early Leave': 0, 'Late Coming': 0 };
     const effectiveMax = Number.isFinite(t.maxDailyClasses) ? t.maxDailyClasses : defaultMax;
     return {
       ...t,
@@ -290,8 +311,52 @@ export function computeTeacherStats({
       proxyTotal,
       totalToday: regularToday + proxyToday,
       absentToday: absentSet.has(t.id),
+      absentCount: counts['Absent'] + counts['Early Leave'] + counts['Late Coming'],
+      earlyLeaveToday: counts['Early Leave'],
+      lateComingToday: counts['Late Coming'],
       maxDailyClassesOverride: Number.isFinite(t.maxDailyClasses) ? t.maxDailyClasses : null,
       maxDailyClasses: effectiveMax,
+    };
+  });
+}
+
+/**
+ * Per-teacher summary across ALL dates (proxy totals) plus today's absence-type counts.
+ * Returns rows with: id, empId, name, position, active, proxyTotal (all-time),
+ * proxyToday, earlyLeaveToday, lateComingToday, absentCount.
+ */
+export function computeSummaryStats({ teachers = [], assignments = [], absences = [], date = null }) {
+  const today = str(date) || new Date().toISOString().slice(0, 10);
+  const proxyTotalMap = new Map();
+  const proxyTodayMap = new Map();
+  for (const a of asArray(assignments)) {
+    if (!a.proxyTeacherId || a.status === 'CANCELLED') continue;
+    proxyTotalMap.set(a.proxyTeacherId, (proxyTotalMap.get(a.proxyTeacherId) || 0) + 1);
+    if (a.date === today) proxyTodayMap.set(a.proxyTeacherId, (proxyTodayMap.get(a.proxyTeacherId) || 0) + 1);
+  }
+  const todayCount = new Map(); // teacherId -> { early, late, absent }
+  for (const a of asArray(absences)) {
+    if (a.date !== today) continue;
+    const type = normalizeAbsenceType(a.type);
+    if (!todayCount.has(a.teacherId)) todayCount.set(a.teacherId, { early: 0, late: 0, absent: 0 });
+    const c = todayCount.get(a.teacherId);
+    if (type === 'Early Leave') c.early += 1;
+    else if (type === 'Late Coming') c.late += 1;
+    else c.absent += 1;
+  }
+  return asArray(teachers).map((t) => {
+    const c = todayCount.get(t.id) || { early: 0, late: 0, absent: 0 };
+    return {
+      id: t.id,
+      empId: t.empId || '',
+      name: t.name || '',
+      position: t.position || '',
+      active: t.active !== false,
+      proxyTotal: proxyTotalMap.get(t.id) || 0,
+      proxyToday: proxyTodayMap.get(t.id) || 0,
+      earlyLeaveToday: c.early,
+      lateComingToday: c.late,
+      absentCount: c.absent,
     };
   });
 }

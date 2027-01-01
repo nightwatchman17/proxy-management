@@ -12,6 +12,8 @@ import {
   preserveHistoryAcrossSeed,
   recommendProxyForRow,
   buildDailyDashboard,
+  normalizeAbsenceType,
+  computeSummaryStats,
 } from './domain.js';
 import { buildTeacherDayLoad } from './validation.js';
 
@@ -258,4 +260,53 @@ test('preserveHistoryAcrossSeed remaps legacy IDs and preserves non-seed-referen
   assert.equal(out.extraStubs.length, 1);
   assert.equal(out.extraStubs[0].id, 'extra_sazedul');
   assert.equal(out.extraStubs[0].active, false);
+});
+
+test('normalizeAbsenceType maps known variants and defaults to Absent', () => {
+  assert.equal(normalizeAbsenceType(undefined), 'Absent');
+  assert.equal(normalizeAbsenceType(''), 'Absent');
+  assert.equal(normalizeAbsenceType('Absent'), 'Absent');
+  assert.equal(normalizeAbsenceType('Early Leave'), 'Early Leave');
+  assert.equal(normalizeAbsenceType('early-leave'), 'Early Leave');
+  assert.equal(normalizeAbsenceType('EL'), 'Early Leave');
+  assert.equal(normalizeAbsenceType('Late Coming'), 'Late Coming');
+  assert.equal(normalizeAbsenceType('late coming'), 'Late Coming');
+  assert.equal(normalizeAbsenceType('LC'), 'Late Coming');
+  assert.equal(normalizeAbsenceType('something else'), 'Absent');
+});
+
+test('computeSummaryStats aggregates all-time and date-scoped proxies plus today’s absence types', () => {
+  const teachers = [
+    mkTeacher('t1', 'One', ['Math'], { empId: '10001' }),
+    mkTeacher('t2', 'Two', ['Physics'], { empId: '10002' }),
+    mkTeacher('t3', 'Three', ['ICT'], { empId: '10003' }),
+  ];
+  const assignments = [
+    { id: 'a1', date: DATE, absentTeacherId: 't1', proxyTeacherId: 't1', status: 'ASSIGNED' },
+    { id: 'a2', date: DATE, absentTeacherId: 't1', proxyTeacherId: 't1', status: 'APPROVED' },
+    { id: 'a3', date: '2026-04-13', absentTeacherId: 't2', proxyTeacherId: 't2', status: 'ASSIGNED' },
+    { id: 'a4', date: DATE, absentTeacherId: 't2', proxyTeacherId: 't2', status: 'CANCELLED' },
+    { id: 'a5', date: DATE, absentTeacherId: 't3', proxyTeacherId: 't3', status: 'ASSIGNED' },
+  ];
+  const absences = [
+    { id: 'ab1', date: DATE, teacherId: 't1', type: 'Early Leave' },
+    { id: 'ab2', date: DATE, teacherId: 't2', type: 'Late Coming' },
+    { id: 'ab3', date: DATE, teacherId: 't3', type: 'Absent' },
+    { id: 'ab4', date: '2026-04-13', teacherId: 't1', type: 'Absent' }, // not today
+  ];
+  const rows = computeSummaryStats({ teachers, assignments, absences, date: DATE });
+  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+
+  assert.equal(byId.t1.proxyTotal, 2); // cancelled a4 ignored
+  assert.equal(byId.t1.proxyToday, 2);
+  assert.equal(byId.t1.earlyLeaveToday, 1);
+  assert.equal(byId.t1.lateComingToday, 0);
+  assert.equal(byId.t1.absentCount, 0);
+  assert.equal(byId.t2.proxyTotal, 1); // only 4/13 counts; a4 cancelled
+  assert.equal(byId.t2.proxyToday, 0);
+  assert.equal(byId.t2.lateComingToday, 1);
+  assert.equal(byId.t3.proxyTotal, 1);
+  assert.equal(byId.t3.proxyToday, 1);
+  assert.equal(byId.t3.absentCount, 1);
+  assert.equal(byId.t1.earlyLeaveToday, 1);
 });

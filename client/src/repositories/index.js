@@ -27,6 +27,8 @@ import {
   recommendProxyForRow,
   resolveAssignmentSlot,
   buildDailyDashboard,
+  normalizeAbsenceType,
+  computeSummaryStats,
 } from '../services/domain.js';
 
 const maxLimit = (state) => (Number.isFinite(state.settings?.maxDailyClasses) ? state.settings.maxDailyClasses : 5);
@@ -198,10 +200,21 @@ const absences = {
    * - deletes deselected absences
    * - creates newly selected absences
    */
-  async set(date, teacherIds, reason = undefined) {
+  async set(date, entries, reason = undefined) {
     if (!date) throw new Error('date is required');
-    const idList = [...new Set(asArray(teacherIds).map(str).filter(Boolean))];
+    const idList = [...new Set(asArray(entries).map((e) => (typeof e === 'string' ? e : str(e && e.teacherId))).filter(Boolean))];
     const idSet = new Set(idList);
+    const typeMap = new Map();
+    const reasonMap = new Map();
+    for (const e of asArray(entries)) {
+      if (typeof e === 'string') {
+        typeMap.set(e, 'Absent');
+        if (reason !== undefined) reasonMap.set(e, str(reason));
+      } else if (e && e.teacherId) {
+        typeMap.set(str(e.teacherId), normalizeAbsenceType(e.type));
+        if (e.reason !== undefined && e.reason !== null && str(e.reason) !== '') reasonMap.set(str(e.teacherId), str(e.reason));
+      }
+    }
     let saved = [];
     updateState((draft) => {
       const existingForDate = draft.absences.filter((a) => a.date === date);
@@ -209,12 +222,21 @@ const absences = {
       const nextForDate = [];
       for (const a of existingForDate) {
         if (!idSet.has(a.teacherId)) continue;
-        nextForDate.push({ ...a, reason: reason !== undefined ? str(reason) : str(a.reason) });
+        nextForDate.push({
+          ...a,
+          type: typeMap.has(a.teacherId) ? typeMap.get(a.teacherId) : normalizeAbsenceType(a.type),
+          reason: reasonMap.has(a.teacherId) ? reasonMap.get(a.teacherId) : str(a.reason),
+        });
       }
       const keptIds = new Set(nextForDate.map((a) => a.teacherId));
       for (const teacherId of idList) {
         if (keptIds.has(teacherId)) continue;
-        nextForDate.push({ id: uid('a'), date, teacherId, reason: reason !== undefined ? str(reason) : '', createdAt: now });
+        nextForDate.push({
+          id: uid('a'), date, teacherId,
+          type: typeMap.get(teacherId) || 'Absent',
+          reason: reasonMap.has(teacherId) ? reasonMap.get(teacherId) : '',
+          createdAt: now,
+        });
       }
       draft.absences = [...draft.absences.filter((a) => a.date !== date), ...nextForDate];
       saved = nextForDate;
@@ -222,10 +244,10 @@ const absences = {
     return clone(saved);
   },
 
-  async add(date, teacherId, reason = '') {
+  async add(date, teacherId, reason = '', type = 'Absent') {
     const existing = readState().absences.find((a) => a.date === date && a.teacherId === teacherId);
     if (existing) return clone(existing);
-    const entry = { id: uid('a'), date, teacherId: str(teacherId), reason: reason === undefined ? '' : str(reason), createdAt: new Date().toISOString() };
+    const entry = { id: uid('a'), date, teacherId: str(teacherId), type: normalizeAbsenceType(type), reason: reason === undefined ? '' : str(reason), createdAt: new Date().toISOString() };
     updateState((draft) => { draft.absences.push(entry); });
     return clone(entry);
   },

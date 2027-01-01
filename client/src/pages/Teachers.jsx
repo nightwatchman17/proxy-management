@@ -7,7 +7,7 @@ import { repository as api } from '../repositories/index.js';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { SortTh, EmptyState, LoadBar } from '../components/common.jsx';
+import { SortTh, EmptyState } from '../components/common.jsx';
 import { formatDateLabel, sortByDir, WORK_DAYS } from '../utils/format.js';
 
 const emptyForm = {
@@ -79,7 +79,6 @@ export default function Teachers({ date }) {
       regularToday: (t) => t.regularToday,
       proxyToday: (t) => t.proxyToday,
       proxyTotal: (t) => t.proxyTotal,
-      totalToday: (t) => t.totalToday,
     };
     return sortByDir(base, sort.key, sort.dir, getters[sort.key]);
   }, [stats, search, statusFilter, positionFilter, subjectFilter, sort]);
@@ -90,7 +89,7 @@ export default function Teachers({ date }) {
   const onSort = (key) => {
     setSort((s) => (s.key === key
       ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
-      : { key, dir: ['proxyToday', 'proxyTotal', 'totalToday'].includes(key) ? 'desc' : 'asc' }));
+      : { key, dir: ['proxyToday', 'proxyTotal'].includes(key) ? 'desc' : 'asc' }));
   };
 
   const openCreate = () => setEditModal({ mode: 'create', form: { ...emptyForm }, error: '', saving: false });
@@ -251,17 +250,14 @@ export default function Teachers({ date }) {
                 <SortTh label="Name" sortKey="name" sort={sort} onSort={onSort} />
                 <SortTh label="Position" sortKey="position" sort={sort} onSort={onSort} />
                 <th className="table-th">Subjects</th>
-                <th className="table-th">Status</th>
-                <SortTh label="Regular today" sortKey="regularToday" sort={sort} onSort={onSort} align="center" />
                 <SortTh label="Proxy today" sortKey="proxyToday" sort={sort} onSort={onSort} align="center" />
                 <SortTh label="Total proxy" sortKey="proxyTotal" sort={sort} onSort={onSort} align="center" />
-                <SortTh label="Load vs limit" sortKey="totalToday" sort={sort} onSort={onSort} />
                 <th className="table-th text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {paged.length === 0 ? (
-                <EmptyState colSpan={10} title={loading ? 'Loading teachers…' : 'No teachers found'} description="Try clearing the search or switching filters." />
+                <EmptyState colSpan={7} title={loading ? 'Loading teachers…' : 'No teachers found'} description="Try clearing the search or switching filters." />
               ) : paged.map((t) => (
                 <tr key={t.id} className={!t.active ? 'opacity-60' : ''}>
                   <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
@@ -283,24 +279,11 @@ export default function Teachers({ date }) {
                       {!(t.subjects || []).length && <span className="text-xs text-slate-500">—</span>}
                     </div>
                   </td>
-                  <td className="table-td">
-                    {t.active
-                      ? <span className="badge bg-emerald-950/50 text-emerald-300 ring-1 ring-inset ring-emerald-800/40">Active</span>
-                      : <span className="badge bg-slate-800 text-slate-400">Inactive</span>}
-                  </td>
-                  <td className="table-td text-center">
-                    <span className="font-semibold tabular-nums text-slate-200">{t.regularToday}</span>
-                    <div className="text-[10px] text-slate-500">{t.weeklyRegular} / week</div>
-                  </td>
                   <td className="table-td text-center">
                     <span className={`text-base font-bold tabular-nums ${t.proxyToday > 0 ? 'text-blue-300' : 'text-slate-500'}`}>{t.proxyToday}</span>
                   </td>
                   <td className="table-td text-center">
                     <span className={`font-bold tabular-nums ${t.proxyTotal > 0 ? 'text-slate-100' : 'text-slate-500'}`}>{t.proxyTotal}</span>
-                  </td>
-                  <td className="table-td">
-                    <LoadBar value={t.totalToday} max={t.maxDailyClasses} />
-                    {t.absentToday && <div className="mt-0.5 text-[10px] font-medium text-rose-400">Marked absent</div>}
                   </td>
                   <td className="table-td">
                     <div className="flex items-center justify-end gap-1">
@@ -410,21 +393,9 @@ export default function Teachers({ date }) {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-[11px] uppercase text-slate-500">Regular on {dayName.slice(0, 3)}</p>
-                <p className="mt-1 text-xl font-bold text-slate-100">{detail.teacher.regularToday ?? '—'}</p>
-              </div>
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
                 <p className="text-[11px] uppercase text-slate-500">Proxy on date</p>
-                <p className="mt-1 text-xl font-bold text-blue-300">{detail.teacher.proxyToday ?? '—'}</p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-[11px] uppercase text-slate-500">Total load on date</p>
-                <p className="mt-1 text-xl font-bold text-slate-100">{detail.teacher.totalToday ?? '—'} <span className="text-xs font-normal text-slate-500">/ {detail.teacher.maxDailyClasses}</span></p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
-                <p className="text-[11px] uppercase text-slate-500">Total proxies</p>
                 <p className="mt-1 text-xl font-bold text-slate-100">{detail.teacher.proxyTotal ?? '—'}</p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">

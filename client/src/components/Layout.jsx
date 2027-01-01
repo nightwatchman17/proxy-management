@@ -14,6 +14,7 @@ import {
   HardDrive,
   GraduationCap,
   LogOut,
+  BarChart3,
 } from 'lucide-react';
 import { todayLocalISO, DAY_FROM_DATE } from '../utils/format.js';
 
@@ -22,6 +23,7 @@ const NAV = [
   { id: 'teachers', label: 'Teachers', icon: Users, desc: 'Emp IDs, positions & proxy counts' },
   { id: 'routines', label: 'Routines', icon: CalendarClock, desc: 'NDMSC & JIDSC class schedules' },
   { id: 'absences', label: 'Absences', icon: UserX, desc: 'Mark absent teachers & generate proxies' },
+  { id: 'summary', label: 'Summary', icon: BarChart3, desc: 'Per-teacher proxy totals & absence types' },
   { id: 'assignments', label: 'Assignments', icon: ClipboardCheck, desc: 'Review, approve & save proxies' },
   { id: 'history', label: 'History', icon: History, desc: 'All proxy assignments across dates' },
 ];

@@ -6,7 +6,8 @@ import {
   getDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../firebase.js';
+import { db, auth, isFirebaseConfigured } from '../firebase.js';
+import { assertWriteAllowed, isDeveloperEmail } from '../auth/roles.js';
 import seedTeachers from '../data/teachers.json';
 import seedRoutines from '../data/routines.json';
 import { todayLocalISO, isValidDateString } from '../utils/format.js';
@@ -67,6 +68,21 @@ async function requireFirebase() {
   }
 }
 
+function isFirebaseDeveloper() {
+  return Boolean(auth?.currentUser && isDeveloperEmail(auth.currentUser.email));
+}
+
+/** Client-side guard before any Firestore write (enforced server-side by firestore.rules too). */
+async function requireDeveloperWrite() {
+  assertWriteAllowed();
+  await requireFirebase();
+  if (!isFirebaseDeveloper()) {
+    const err = new Error('Only the developer account (dream@example.com) can modify data.');
+    err.code = 'permission-denied';
+    throw err;
+  }
+}
+
 async function fetchCollection(name) {
   await requireFirebase();
   const snap = await getDocs(collection(db, COLLECTIONS[name]));
@@ -84,6 +100,7 @@ async function commitOps(ops) {
 }
 
 async function patchAssignmentRaw(id, patch) {
+  assertWriteAllowed();
   await requireFirebase();
   const ref = doc(db, COLLECTIONS.assignments, id);
   await setDoc(ref, cleanDoc({ ...patch, id, updatedAt: new Date().toISOString() }), { merge: true });
@@ -93,6 +110,7 @@ async function patchAssignmentRaw(id, patch) {
 
 /** Raw batch insert used ONLY after planSaveAssignments validation. Never re-validates. */
 async function persistMany(rows) {
+  assertWriteAllowed();
   const now = new Date().toISOString();
   const entries = asArray(rows).map((a) => {
     const { _meta, id: _dropId, ...rest } = a;
@@ -130,16 +148,15 @@ async function getMaxLimit() {
 }
 
 async function getCurrentDate() {
+  // Pure read — never writes settings/config (safe for read-only viewers).
   const settings = await getSettingsRaw();
   const d = str(settings.currentDate);
   if (isValidDateString(d)) return d;
-  const today = todayLocalISO();
-  await setDoc(doc(db, COLLECTIONS.settings, 'config'), { currentDate: today }, { merge: true });
-  return today;
+  return todayLocalISO();
 }
 
 async function setCurrentDate(date) {
-  await requireFirebase();
+  await requireDeveloperWrite();
   const d = str(date);
   if (!isValidDateString(d)) return;
   await setDoc(doc(db, COLLECTIONS.settings, 'config'), { currentDate: d }, { merge: true });
@@ -150,7 +167,7 @@ async function setCurrentDate(date) {
 /* ------------------------------------------------------------------ */
 
 async function runSeed({ force = false, resetMaxDailyClasses = false } = {}) {
-  await requireFirebase();
+  await requireDeveloperWrite();
   const settingsRef = doc(db, COLLECTIONS.settings, 'config');
   const settingsSnap = await getDoc(settingsRef);
   const settingsData = settingsSnap.exists() ? settingsSnap.data() : {};
@@ -284,6 +301,8 @@ async function runSeed({ force = false, resetMaxDailyClasses = false } = {}) {
 let seedPromise = null;
 
 function ensureSeeded() {
+  // Viewers (or unauthenticated callers) never run seed/migration writes — pure reads only.
+  if (!isFirebaseDeveloper()) return Promise.resolve();
   if (!seedPromise) {
     seedPromise = runSeed().catch((err) => {
       console.error('[Firestore] Seed/migration failed:', err);
@@ -324,6 +343,7 @@ const teachers = {
     return this.withStats(date);
   },
   async create(payload) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     if (!str(payload?.name)) throw new Error('Name is required');
     const existing = await fetchCollection('teachers');
@@ -334,6 +354,7 @@ const teachers = {
     return clone(teacher);
   },
   async update(id, patch) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const existing = await fetchCollection('teachers');
     const current = existing.find((t) => t.id === id);
@@ -345,6 +366,7 @@ const teachers = {
     return clone(candidate);
   },
   async remove(id) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const batch = writeBatch(db);
     batch.delete(doc(db, COLLECTIONS.teachers, id));
@@ -371,6 +393,7 @@ const routines = {
     return snap.exists() ? { ...snap.data(), id: snap.id } : null;
   },
   async create(payload) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const teacherList = await fetchCollection('teachers');
     const teacher = teacherList.find((t) => t.id === payload.teacherId);
@@ -382,6 +405,7 @@ const routines = {
     return clone(slot);
   },
   async update(id, patch) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const snap = await getDoc(doc(db, COLLECTIONS.routines, id));
     if (!snap.exists()) throw new Error('Routine slot not found');
@@ -401,6 +425,7 @@ const routines = {
    * (chunks only if batch ever exceeds 400 ops, which never happens for one teacher).
    */
   async applyTeacherChanges(payload = {}) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const [teacherList, allRoutines] = await Promise.all([
       fetchCollection('teachers'),
@@ -439,6 +464,7 @@ const routines = {
   },
 
   async remove(id) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const batch = writeBatch(db);
     batch.delete(doc(db, COLLECTIONS.routines, id));
@@ -446,6 +472,7 @@ const routines = {
     return true;
   },
   async bulkReplace(items) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const normalized = asArray(items).map((p, i) => normalizeRoutine(p, p.id || uid('r') || `r_${i + 1}`));
     normalized.forEach(validateRoutine);
@@ -474,6 +501,7 @@ const absences = {
   },
 
   async set(date, entries, reason = undefined) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     if (!date) throw new Error('date is required');
     const idList = [...new Set(asArray(entries).map((e) => (typeof e === 'string' ? e : str(e && e.teacherId))).filter(Boolean))];
@@ -531,6 +559,7 @@ const absences = {
   },
 
   async add(date, teacherId, reason = '') {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const all = await fetchCollection('absences');
     const existing = all.find((a) => a.date === date && a.teacherId === teacherId);
@@ -541,6 +570,7 @@ const absences = {
   },
 
   async remove(date, teacherId) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const all = await fetchCollection('absences');
     const matches = all.filter((a) => a.date === date && a.teacherId === teacherId);
@@ -570,6 +600,7 @@ const assignments = {
   },
 
   async createMany(items) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const rows = asArray(items);
     if (rows.some((a) => !str(a?.date))) throw new Error('date is required for every assignment');
@@ -610,6 +641,7 @@ const assignments = {
   },
 
   async update(id, patch = {}) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const [snap, teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
       getDoc(doc(db, COLLECTIONS.assignments, id)),
@@ -695,6 +727,7 @@ const assignments = {
   },
 
   async regenerate(id) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const [snap, teachersList, routinesList, absencesList, assignmentsList, maxDailyClasses] = await Promise.all([
       getDoc(doc(db, COLLECTIONS.assignments, id)),
@@ -772,6 +805,7 @@ const assignments = {
   },
 
   async generate(date, absentTeacherIds) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     if (!date) throw new Error('date is required');
     await absences.set(date, asArray(absentTeacherIds), undefined);
@@ -795,6 +829,7 @@ const assignments = {
   },
 
   async save(date, items) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     if (!date) throw new Error('date is required');
     if (!asArray(items).length) throw new Error('assignments array is required');
@@ -823,6 +858,7 @@ const assignments = {
   },
 
   async removeByDate(date) {
+    await requireDeveloperWrite();
     await ensureSeeded();
     const all = await fetchCollection('assignments');
     const matches = all.filter((a) => a.date === date);
@@ -863,7 +899,7 @@ export const repository = {
     return { ok: true, storageMode: 'firestore' };
   },
   reset: async () => {
-    await requireFirebase();
+    await requireDeveloperWrite();
     for (const name of Object.values(COLLECTIONS)) {
       const snap = await getDocs(collection(db, name));
       await commitOps(snap.docs.map((d) => (batch) => batch.delete(doc(db, name, d.id))));

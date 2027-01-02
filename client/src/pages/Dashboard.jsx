@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
 import { formatDateLabel, DAY_FROM_DATE } from '../utils/format.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 function SummaryCard({ icon: Icon, label, value, hint, tone = 'slate', onClick }) {
   const tones = {
@@ -61,6 +62,7 @@ function ActionRow({ icon: Icon, title, description, onClick, tone = 'blue' }) {
 }
 
 export default function Dashboard({ date, onNavigate }) {
+  const { canEdit } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -114,9 +116,9 @@ export default function Dashboard({ date, onNavigate }) {
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </button>
-            <button type="button" className="btn-primary" onClick={() => onNavigate?.('absences')}>
+            <button type="button" className={canEdit ? 'btn-primary' : 'btn-secondary'} onClick={() => onNavigate?.('absences')}>
               <UserX className="h-4 w-4" />
-              Mark absences
+              {canEdit ? 'Mark absences' : 'View absences'}
             </button>
           </div>
         </div>
@@ -179,7 +181,7 @@ export default function Dashboard({ date, onNavigate }) {
               <p className="mt-3 text-sm font-medium text-slate-700">No absences marked</p>
               <p className="mt-1 text-xs text-slate-600">When teachers are marked absent, they will appear here.</p>
               <button type="button" className="btn-secondary mt-4" onClick={() => onNavigate?.('absences')}>
-                <UserX className="h-4 w-4" /> Mark absences
+                <UserX className="h-4 w-4" /> {canEdit ? 'Mark absences' : 'View absences'}
               </button>
             </div>
           ) : (
@@ -216,15 +218,15 @@ export default function Dashboard({ date, onNavigate }) {
           <div className="mt-4 space-y-3">
             <ActionRow
               icon={UserX}
-              title="Mark absences"
-              description="Select absent teachers for the chosen date."
+              title={canEdit ? 'Mark absences' : 'View absences'}
+              description={canEdit ? 'Select absent teachers for the chosen date.' : 'See who is absent on the chosen date (read-only).'}
               onClick={() => onNavigate?.('absences')}
               tone="rose"
             />
             <ActionRow
               icon={ClipboardCheck}
               title="Review proxy assignments"
-              description={needsAttention ? `${data?.byStatus?.UNASSIGNED ?? 0} class${(data?.byStatus?.UNASSIGNED ?? 0) === 1 ? '' : 'es'} still need a proxy.` : 'Check, approve, or adjust today\'s proxy plan.'}
+              description={!canEdit ? 'View saved proxy assignments for the chosen date.' : (needsAttention ? `${data?.byStatus?.UNASSIGNED ?? 0} class${(data?.byStatus?.UNASSIGNED ?? 0) === 1 ? '' : 'es'} still need a proxy.` : 'Check, approve, or adjust today\'s proxy plan.')}
               onClick={() => onNavigate?.('assignments')}
               tone={needsAttention ? 'amber' : 'blue'}
             />

@@ -55,14 +55,16 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
         <span className={`badge ${block.version === 'NDMSC' ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200' : 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200'}`}>
           {block.version}
         </span>
-        <button
-          type="button"
-          onClick={() => onEdit(block)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
-          title={`Edit ${block.teacherName}'s routine`}
-        >
-          <Pencil className="h-3.5 w-3.5" /> Edit routine
-        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={() => onEdit(block)}
+            className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
+            title={`Edit ${block.teacherName}'s routine`}
+          >
+            <Pencil className="h-3.5 w-3.5" /> Edit routine
+          </button>
+        )}
       </div>
 
       {/* Excel matrix */}
@@ -127,15 +129,19 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
                   {days.map((d) => {
                     const cellSlots = block.cellMap[d]?.[p] || [];
                     const cellEmpty = cellSlots.length === 0;
-                    const cellTip = cellEmpty
-                      ? `${d} · Period ${p}${rowBell ? ` (${rowBell[0]}–${rowBell[1]})` : ''}: Free — click to add a class`
-                      : `${cellSlots.map(slotTitle).join('\n')}\n\nClick to edit this cell`;
+                    const interactive = Boolean(onCellClick);
+                    const baseTip = cellEmpty
+                      ? `${d} · Period ${p}${rowBell ? ` (${rowBell[0]}–${rowBell[1]})` : ''}: Free`
+                      : cellSlots.map(slotTitle).join('\n');
+                    const cellTip = interactive
+                      ? (cellEmpty ? `${baseTip} — click to add a class` : `${baseTip}\n\nClick to edit this cell`)
+                      : baseTip;
                     return (
                       <td
                         key={d}
-                        onClick={() => onCellClick?.(block, d, p)}
+                        onClick={interactive ? () => onCellClick(block, d, p) : undefined}
                         title={cellTip}
-                        className={`cursor-pointer border border-slate-300 px-1 py-1.5 align-middle transition-colors ${cellEmpty ? 'bg-transparent hover:bg-slate-100' : 'bg-blue-50/50 hover:bg-slate-100'}`}
+                        className={`${interactive ? 'cursor-pointer' : 'cursor-default'} border border-slate-300 px-1 py-1.5 align-middle transition-colors ${cellEmpty ? 'bg-transparent' : 'bg-blue-50/50'} ${interactive ? 'hover:bg-slate-100' : ''}`}
                       >
                         {cellEmpty ? (
                           <div className="min-h-[24px]" />

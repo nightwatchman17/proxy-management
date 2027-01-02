@@ -21,11 +21,16 @@ export default function App() {
 }
 
 function AppShell() {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, signOut, canEdit } = useAuth();
   const [view, setView] = useState('dashboard');
   const [date, setDate] = useState(() => todayLocalISO());
   const [health, setHealth] = useState(null);
   const [stagedByDate, setStagedByDate] = useState({});
+
+  // Never carry unsaved staged proxy drafts across accounts or sign-outs.
+  useEffect(() => {
+    setStagedByDate({});
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user) return;
@@ -40,6 +45,7 @@ function AppShell() {
   }, [user]);
 
   const resetData = async () => {
+    if (!canEdit) return;
     const msg = 'Reset all data to the original Excel workbook?\n\nThis will remove saved absences, proxy assignments, and any teacher/routine changes, then restore the original 99 teachers and routines.';
     if (!window.confirm(msg)) return;
     try {
@@ -75,8 +81,9 @@ function AppShell() {
   const handleDateChange = useCallback((next) => {
     if (!isValidDateString(next)) return;
     setDate(next);
-    persistDate(next);
-  }, [persistDate]);
+    // Viewers may browse any date locally, but only the developer changes the shared date.
+    if (canEdit) persistDate(next);
+  }, [canEdit, persistDate]);
 
   const stagedCount = stagedByDate[date]?.length || 0;
 

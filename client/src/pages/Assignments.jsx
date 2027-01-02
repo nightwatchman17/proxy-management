@@ -8,6 +8,7 @@ import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { EmptyState, LoadBar } from '../components/common.jsx';
 import { formatDateLabel, formatErrorList, teacherLabel, DAY_FROM_DATE } from '../utils/format.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const ensurePlanId = (row, idx = 0) => ({
   ...row,
@@ -18,6 +19,7 @@ const ensurePlanId = (row, idx = 0) => ({
 });
 
 export default function Assignments({ date, onNavigate, stagedByDate, setStagedByDate }) {
+  const { canEdit } = useAuth();
   const [saved, setSaved] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [absences, setAbsences] = useState([]);
@@ -39,6 +41,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
   const staged = useMemo(() => stagedRaw.map((r, i) => ensurePlanId(r, i)), [stagedRaw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setStaged = (updater) => {
+    if (!canEdit) return;
     setStagedByDate((prev) => {
       const current = prev[date] || [];
       const next = typeof updater === 'function' ? updater(current) : updater;
@@ -140,7 +143,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
     }
   };
 
-  const generate = () => runWithBusy('generate', async () => {
+  const generate = () => canEdit && runWithBusy('generate', async () => {
     const freshAbs = await api.absences.list({ date });
     const absentIds = freshAbs.map((a) => a.teacherId);
     if (!absentIds.length) {
@@ -157,7 +160,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
     setAbsences(freshAbs);
   });
 
-  const saveAll = () => runWithBusy('save', async () => {
+  const saveAll = () => canEdit && runWithBusy('save', async () => {
     const created = await api.assignments.save(date, staged);
     setStagedByDate((prev) => ({ ...prev, [date]: [] }));
     setLastSummary(null);
@@ -166,26 +169,26 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
   });
 
   const discardStaged = () => {
-    if (!staged.length) return;
+    if (!canEdit || !staged.length) return;
     if (!window.confirm(`Discard ${staged.length} unsaved suggestion${staged.length === 1 ? '' : 's'} for ${formatDateLabel(date)}? Saved assignments are not affected.`)) return;
     setStaged([]);
     setLastSummary(null);
     setSuccess('Discarded unsaved suggestions.');
   };
 
-  const regenerateStaged = (row) => runWithBusy(`staged-regen:${row.id}`, async () => {
+  const regenerateStaged = (row) => canEdit && runWithBusy(`staged-regen:${row.id}`, async () => {
     const next = await api.assignments.previewRow(date, row, staged);
     setStaged((prev) => prev.map((r) => (r.id === row.id ? ensurePlanId({ ...next, id: row.id }) : r)));
   });
 
   const toggleStagedApprove = (row) => {
-    if (!row.proxyTeacherId) return;
+    if (!canEdit || !row.proxyTeacherId) return;
     setStaged((prev) => prev.map((r) => (
       r.id === row.id ? { ...r, status: r.status === 'APPROVED' ? 'ASSIGNED' : 'APPROVED' } : r
     )));
   };
 
-  const savedAction = (key, fn) => runWithBusy(`saved:${key}`, async () => {
+  const savedAction = (key, fn) => canEdit && runWithBusy(`saved:${key}`, async () => {
     await fn();
     await refreshAll();
   });
@@ -199,6 +202,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
   });
 
   const cancelSaved = (row) => {
+    if (!canEdit) return;
     if (!window.confirm(`Cancel the proxy assignment for class ${row.className} on ${formatDateLabel(row.date)}?\n\nThe assigned teacher's proxy count will decrease by 1.`)) return;
     savedAction(`cancel:${row.id}`, () => api.assignments.update(row.id, { status: 'CANCELLED' }));
   };
@@ -211,11 +215,15 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
     }
   });
 
-  const openProxyModal = (kind, row) => setProxyModal({
-    kind, row, teacherId: row.proxyTeacherId || '', error: '', saving: false,
-  });
+  const openProxyModal = (kind, row) => {
+    if (!canEdit) return;
+    setProxyModal({
+      kind, row, teacherId: row.proxyTeacherId || '', error: '', saving: false,
+    });
+  };
 
   const saveProxyModal = async () => {
+    if (!canEdit || !proxyModal) return;
     const { kind, row, teacherId } = proxyModal;
     const teacher = teacherId ? teacherMap.get(teacherId) : null;
     setProxyModal((m) => ({ ...m, saving: true, error: '' }));
@@ -262,30 +270,37 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               <span className="pill !py-0.5 text-xs">{day} · {formatDateLabel(date)}</span>
             </div>
             <p className="mt-1 text-xs text-slate-600">
-              {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date · Suggestions stay unsaved until you click <span className="font-semibold text-slate-700">Save all</span>.
+              {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date ·{' '}
+              {canEdit
+                ? <>Suggestions stay unsaved until you click <span className="font-semibold text-slate-700">Save all</span>.</>
+                : 'Read-only view of saved proxy assignments.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn-secondary" onClick={() => runWithBusy('refresh', refreshAll)} disabled={busyKey !== null}>
               <RefreshCw className={`h-4 w-4 ${busyKey === 'refresh' ? 'animate-spin' : ''}`} /> Refresh
             </button>
-            {staged.length > 0 && (
+            {canEdit && staged.length > 0 && (
               <button type="button" className="btn-danger" onClick={discardStaged} disabled={busyKey !== null}>
                 <Trash2 className="h-4 w-4" /> Discard staged
               </button>
             )}
-            <button type="button" className={`${staged.length ? 'btn-secondary' : 'btn-primary'}`} onClick={generate} disabled={busyKey !== null || loading}>
-              {busyKey === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {busyKey === 'generate' ? 'Generating…' : staged.length ? 'Regenerate suggestions' : 'Generate suggestions'}
-            </button>
-            <button type="button" className="btn-primary" onClick={saveAll} disabled={busyKey !== null || staged.length === 0}>
-              {busyKey === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Save all{staged.length ? ` (${staged.length})` : ''}
-            </button>
+            {canEdit && (
+              <>
+                <button type="button" className={`${staged.length ? 'btn-secondary' : 'btn-primary'}`} onClick={generate} disabled={busyKey !== null || loading}>
+                  {busyKey === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {busyKey === 'generate' ? 'Generating…' : staged.length ? 'Regenerate suggestions' : 'Generate suggestions'}
+                </button>
+                <button type="button" className="btn-primary" onClick={saveAll} disabled={busyKey !== null || staged.length === 0}>
+                  {busyKey === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Save all{staged.length ? ` (${staged.length})` : ''}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {staged.length > 0 && (
+        {canEdit && staged.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">
             <span>
               <strong>{staged.length}</strong> unsaved suggestion{staged.length === 1 ? '' : 's'} for {formatDateLabel(date)} — proxy totals do <strong>not</strong> increase until you click <strong>Save all</strong>.
@@ -322,7 +337,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         </div>
       )}
 
-      {lastSummary && (
+      {canEdit && lastSummary && (
         <div className="card flex flex-wrap items-center justify-between gap-3 border-blue-200 bg-blue-50 px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-blue-900">
             <span className="font-semibold text-blue-700">Plan summary:</span>
@@ -351,7 +366,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               );
             })}
             <button type="button" onClick={() => onNavigate?.('absences')} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700">
-              Edit absences <ArrowRight className="h-3 w-3" />
+              {canEdit ? 'Edit absences' : 'View absences'} <ArrowRight className="h-3 w-3" />
             </button>
           </div>
         </div>
@@ -376,7 +391,8 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         </label>
       </div>
 
-      {/* Staged suggestions */}
+      {/* Staged suggestions (developer only) */}
+      {canEdit && (
       <div className="card overflow-hidden">
         <div className="card-header !py-3.5">
           <div>
@@ -471,13 +487,18 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
           </div>
         )}
       </div>
+      )}
 
       {/* Saved assignments */}
       <div className="card overflow-hidden">
         <div className="card-header !py-3.5">
           <div>
             <h3 className="section-title">Saved assignments ({dash?.assignments ?? 0} active · {saved.length} total)</h3>
-            <p className="text-xs text-slate-600">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
+            <p className="text-xs text-slate-600">
+              {canEdit
+                ? 'Every action below updates the same record in place — approving or regenerating never double-counts.'
+                : 'Read-only list of saved proxy assignments for the selected date.'}
+            </p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -490,12 +511,16 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                 <th className="table-th">Proxy teacher</th>
                 <th className="table-th">Status</th>
                 <th className="table-th">Note</th>
-                <th className="table-th text-right">Actions</th>
+                {canEdit && <th className="table-th text-right">Actions</th>}
               </tr>
             </thead>
             <tbody>
               {filteredSaved.length === 0 ? (
-                <EmptyState colSpan={7} title={loading ? 'Loading saved assignments…' : 'No saved assignments for this date'} description="Generate suggestions above and click Save all to store assignments." />
+                <EmptyState
+                  colSpan={canEdit ? 7 : 6}
+                  title={loading ? 'Loading saved assignments…' : 'No saved assignments for this date'}
+                  description={canEdit ? 'Generate suggestions above and click Save all to store assignments.' : 'Saved proxy assignments for this date will appear here.'}
+                />
               ) : filteredSaved.map((row) => {
                 const absentT = teacherMap.get(row.absentTeacherId);
                 const proxyT = row.proxyTeacherId ? teacherMap.get(row.proxyTeacherId) : null;
@@ -523,6 +548,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                     </td>
                     <td className="table-td"><StatusBadge status={row.status} /></td>
                     <td className="table-td max-w-[160px] truncate text-xs text-slate-600" title={row.note || ''}>{row.note || '—'}</td>
+                    {canEdit && (
                     <td className="table-td">
                       {isCancelled ? (
                         <div className="flex justify-end">
@@ -553,6 +579,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                         </div>
                       )}
                     </td>
+                    )}
                   </tr>
                 );
               })}
@@ -588,7 +615,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
 
       {/* Edit proxy modal */}
       <Modal
-        open={Boolean(proxyModal)}
+        open={canEdit && Boolean(proxyModal)}
         onClose={() => setProxyModal(null)}
         title={proxyModal?.kind === 'saved' ? 'Change proxy teacher (saved)' : 'Choose proxy teacher (suggestion)'}
         subtitle={proxyModal ? `Class ${proxyModal.row.className} · ${proxyModal.row.subject} · ${proxyModal.row.startTime}–${proxyModal.row.endTime}` : ''}

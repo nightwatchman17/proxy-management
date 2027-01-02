@@ -13,8 +13,11 @@ import {
   LogOut,
   BarChart3,
   CalendarDays,
+  ShieldCheck,
+  Eye,
 } from 'lucide-react';
 import { todayLocalISO, formatDateLabel } from '../utils/format.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import DatePicker from './DatePicker.jsx';
 
 const NAV = [
@@ -41,6 +44,7 @@ export default function Layout({
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { canEdit, user } = useAuth();
   const currentNav = NAV.find((n) => n.id === active) || NAV[0];
 
   const go = (id) => {
@@ -99,7 +103,14 @@ export default function Layout({
           {renderNavButtons()}
         </div>
 
-        <div className="border-t border-[#5d3f28]/50 p-4">
+        <div className="space-y-2.5 border-t border-[#5d3f28]/50 p-4">
+          <div className="rounded-xl border border-[#6e4f33]/50 bg-[#422c1b] px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-[#d6c2a8]">Signed in as</p>
+            <p className="mt-0.5 truncate text-xs font-bold text-[#fbf5eb]" title={user?.email || ''}>{user?.email || '—'}</p>
+            <p className="mt-0.5 text-xs font-semibold text-[#f3cf93]">
+              {canEdit ? 'Developer · Full access' : 'Viewer · Read-only'}
+            </p>
+          </div>
           <div className="rounded-xl border border-[#6e4f33]/50 bg-[#422c1b] p-3.5 shadow-inner">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#d6c2a8]">
               <CalendarDays className="h-3.5 w-3.5 text-[#d8a868]" />
@@ -129,16 +140,29 @@ export default function Layout({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <DatePicker date={date} onChange={onDateChange} />
-            <button
-              type="button"
-              onClick={onReset}
-              className={HEADER_ICON_BTN}
-              title="Reset data to the original workbook"
-              aria-label="Reset data"
+            <span
+              className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold sm:inline-flex ${
+                canEdit
+                  ? 'border-[#d8a868]/60 bg-[#5a3d23] text-[#f8dcae]'
+                  : 'border-[#9c7a54] bg-[#4a3220] text-[#f5e9d5]'
+              }`}
+              title={canEdit ? 'Developer account — full access' : 'Viewer account — read-only (date changes are for viewing only)'}
             >
-              <RotateCcw className="h-4 w-4" />
-            </button>
+              {canEdit ? <ShieldCheck className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {canEdit ? 'Developer' : 'Viewer'}
+            </span>
+            <DatePicker date={date} onChange={onDateChange} />
+            {canEdit && (
+              <button
+                type="button"
+                onClick={onReset}
+                className={HEADER_ICON_BTN}
+                title="Reset data to the original workbook"
+                aria-label="Reset data"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            )}
             {onSignOut && (
               <button
                 type="button"
@@ -156,11 +180,14 @@ export default function Layout({
           {mobileOpen && (
             <div className="absolute inset-x-0 top-16 z-40 rounded-b-xl border-b border-[#5d3f28] bg-[#321f13] p-3 shadow-2xl md:hidden">
               {renderNavButtons()}
-              <div className="mt-2 flex items-center justify-between border-t border-[#5d3f28]/60 px-3 pt-3 text-xs text-[#d6c2a8]">
-                <span>Selected: <strong className="text-[#fbf5eb]">{formatDateLabel(date)}</strong></span>
-                <button type="button" className="font-semibold text-[#e8be82] hover:text-[#f5d5a7]" onClick={() => { onDateChange(todayLocalISO()); setMobileOpen(false); }}>
-                  Jump to today
-                </button>
+              <div className="mt-2 space-y-1.5 border-t border-[#5d3f28]/60 px-3 pt-3 text-xs text-[#d6c2a8]">
+                <p className="font-semibold text-[#f3cf93]">{canEdit ? 'Developer · Full access' : 'Viewer · Read-only (local date & filters)'}</p>
+                <div className="flex items-center justify-between">
+                  <span>Selected: <strong className="text-[#fbf5eb]">{formatDateLabel(date)}</strong></span>
+                  <button type="button" className="font-semibold text-[#e8be82] hover:text-[#f5d5a7]" onClick={() => { onDateChange(todayLocalISO()); setMobileOpen(false); }}>
+                    Jump to today
+                  </button>
+                </div>
               </div>
             </div>
           )}

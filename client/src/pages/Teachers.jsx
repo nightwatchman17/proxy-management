@@ -9,6 +9,7 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { SortTh, EmptyState } from '../components/common.jsx';
 import { formatDateLabel, sortByDir, WORK_DAYS } from '../utils/format.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const emptyForm = {
   empId: '', name: '', position: '', subjectsText: '',
@@ -16,6 +17,7 @@ const emptyForm = {
 };
 
 export default function Teachers({ date }) {
+  const { canEdit } = useAuth();
   const [stats, setStats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -92,8 +94,13 @@ export default function Teachers({ date }) {
       : { key, dir: ['proxyToday', 'proxyTotal'].includes(key) ? 'desc' : 'asc' }));
   };
 
-  const openCreate = () => setEditModal({ mode: 'create', form: { ...emptyForm }, error: '', saving: false });
-  const openEdit = (t) => setEditModal({
+  const openCreate = () => {
+    if (!canEdit) return;
+    setEditModal({ mode: 'create', form: { ...emptyForm }, error: '', saving: false });
+  };
+  const openEdit = (t) => {
+    if (!canEdit) return;
+    setEditModal({
     mode: 'edit',
     id: t.id,
     form: {
@@ -108,11 +115,13 @@ export default function Teachers({ date }) {
       email: t.email || '',
       active: t.active !== false,
     },
-    error: '',
-    saving: false,
-  });
+      error: '',
+      saving: false,
+    });
+  };
 
   const saveTeacher = async () => {
+    if (!canEdit || !editModal) return;
     const { mode, id, form } = editModal;
     if (!form.name.trim()) {
       setEditModal((m) => ({ ...m, error: 'Teacher name is required.' }));
@@ -141,6 +150,7 @@ export default function Teachers({ date }) {
   };
 
   const toggleActive = async (t) => {
+    if (!canEdit) return;
     try {
       await api.teachers.update(t.id, { active: !t.active });
       await load();
@@ -150,6 +160,7 @@ export default function Teachers({ date }) {
   };
 
   const removeTeacher = async (t) => {
+    if (!canEdit) return;
     if (!window.confirm(`Delete ${t.name}${t.empId ? ` (Emp ID ${t.empId})` : ''}?\n\nHistorical proxy records already saved are kept, but this teacher will no longer appear in the teacher list. Consider deactivating instead.`)) return;
     try {
       await api.teachers.remove(t.id);
@@ -209,9 +220,11 @@ export default function Teachers({ date }) {
             <button type="button" className="btn-secondary" onClick={load} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
-            <button type="button" className="btn-primary" onClick={openCreate}>
-              <UserPlus className="h-4 w-4" /> Add teacher
-            </button>
+            {canEdit && (
+              <button type="button" className="btn-primary" onClick={openCreate}>
+                <UserPlus className="h-4 w-4" /> Add teacher
+              </button>
+            )}
           </div>
         </div>
 
@@ -288,16 +301,20 @@ export default function Teachers({ date }) {
                   <td className="table-td">
                     <div className="flex items-center justify-end gap-1">
                       <button type="button" className="icon-btn" title="View profile & routine" onClick={() => openDetail(t)}><Eye className="h-3.5 w-3.5" /></button>
-                      <button type="button" className="icon-btn" title="Edit teacher" onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5" /></button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title={t.active ? 'Deactivate teacher (excluded from proxy pool)' : 'Activate teacher'}
-                        onClick={() => toggleActive(t)}
-                      >
-                        {t.active ? <PowerOff className="h-3.5 w-3.5 text-amber-600" /> : <Power className="h-3.5 w-3.5 text-emerald-600" />}
-                      </button>
-                      <button type="button" className="icon-btn hover:!text-red-700" title="Delete teacher" onClick={() => removeTeacher(t)}><Trash2 className="h-3.5 w-3.5" /></button>
+                      {canEdit && (
+                        <>
+                          <button type="button" className="icon-btn" title="Edit teacher" onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5" /></button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title={t.active ? 'Deactivate teacher (excluded from proxy pool)' : 'Activate teacher'}
+                            onClick={() => toggleActive(t)}
+                          >
+                            {t.active ? <PowerOff className="h-3.5 w-3.5 text-amber-600" /> : <Power className="h-3.5 w-3.5 text-emerald-600" />}
+                          </button>
+                          <button type="button" className="icon-btn hover:!text-red-700" title="Delete teacher" onClick={() => removeTeacher(t)}><Trash2 className="h-3.5 w-3.5" /></button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -310,7 +327,7 @@ export default function Teachers({ date }) {
 
       {/* Add / Edit modal */}
       <Modal
-        open={Boolean(editModal)}
+        open={canEdit && Boolean(editModal)}
         onClose={() => setEditModal(null)}
         title={editModal?.mode === 'create' ? 'Add teacher' : 'Edit teacher'}
         subtitle="Emp IDs must be unique. Leave Emp ID blank only for non-listed teachers."

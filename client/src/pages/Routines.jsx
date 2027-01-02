@@ -9,6 +9,7 @@ import { EmptyState } from '../components/common.jsx';
 import RoutineBlockCard from '../components/RoutineBlockCard.jsx';
 import RoutineEditorModal from '../components/RoutineEditorModal.jsx';
 import { VERSION_SCHOOL_NAMES, compareBlocksByEmpId } from '../utils/routineUi.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const GRID_CLASSES = {
   1: 'grid grid-cols-1 gap-4',
@@ -17,6 +18,7 @@ const GRID_CLASSES = {
 };
 
 export default function Routines() {
+  const { canEdit } = useAuth();
   const [routines, setRoutines] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -115,6 +117,7 @@ export default function Routines() {
   const selectedTeacherObj = teacherFilter !== 'ALL' ? teacherMap.get(teacherFilter) : null;
 
   const openBlockEditor = (block, focusCell = null) => {
+    if (!canEdit) return;
     setEditor({
       key: `edit_${block.key}_${Date.now()}`,
       init: {
@@ -130,6 +133,7 @@ export default function Routines() {
   };
 
   const openCreateBlock = (prefill = {}) => {
+    if (!canEdit) return;
     const fallbackTeacher = sortedTeachers.find((t) => t.active) || sortedTeachers[0];
     const tid = prefill.teacherId
       || (teacherFilter !== 'ALL' ? teacherFilter : '')
@@ -180,16 +184,20 @@ export default function Routines() {
           <div>
             <h2 className="section-title">Class routines</h2>
             <p className="muted mt-1 text-xs">
-              Weekly routines (Sunday – Thursday, periods 1–7). Click <strong>Edit routine</strong> or any cell to update a teacher’s schedule.
+              {canEdit
+                ? <>Weekly routines (Sunday – Thursday, periods 1–7). Click <strong>Edit routine</strong> or any cell to update a teacher’s schedule.</>
+                : 'Weekly routines (Sunday – Thursday, periods 1–7). Read-only view — search, sort, and filter to browse schedules.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn-secondary" onClick={() => load()} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
-            <button type="button" className="btn-primary" onClick={() => openCreateBlock()} disabled={!teachers.length}>
-              <Plus className="h-4 w-4" /> Add routine
-            </button>
+            {canEdit && (
+              <button type="button" className="btn-primary" onClick={() => openCreateBlock()} disabled={!teachers.length}>
+                <Plus className="h-4 w-4" /> Add routine
+              </button>
+            )}
           </div>
         </div>
 
@@ -277,7 +285,7 @@ export default function Routines() {
                 description={selectedTeacherObj
                   ? 'You can create a weekly routine for this teacher now.'
                   : 'Try adjusting your search or school tab.'}
-                action={selectedTeacherObj ? (
+                action={selectedTeacherObj && canEdit ? (
                   <button type="button" className="btn-primary" onClick={() => openCreateBlock({ teacherId: selectedTeacherObj.id })}>
                     <Plus className="h-4 w-4" /> Add routine for {selectedTeacherObj.name}
                   </button>
@@ -307,8 +315,8 @@ export default function Routines() {
                         key={b.key}
                         block={b}
                         highlightQuery={search}
-                        onEdit={(blk) => openBlockEditor(blk)}
-                        onCellClick={(blk, day, period) => openBlockEditor(blk, { day, period })}
+                        onEdit={canEdit ? (blk) => openBlockEditor(blk) : undefined}
+                        onCellClick={canEdit ? (blk, day, period) => openBlockEditor(blk, { day, period }) : undefined}
                       />
                     ))}
                   </div>
@@ -319,7 +327,7 @@ export default function Routines() {
         </div>
       </div>
 
-      {editor && (
+      {canEdit && editor && (
         <RoutineEditorModal
           key={editor.key}
           init={editor.init}

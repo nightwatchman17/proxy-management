@@ -2,100 +2,118 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: all fields must be present and typed correctly for each collection.
+    // Helper: required fields must be present and typed correctly; optional fields may be
+    // omitted or null, but must match their type when provided. Using doc.get(key, null)
+    // avoids rule errors when a key is omitted on a partial/merge write.
     // Only call these with request.resource.data on writes (never on read/delete).
     function isTeacher(doc) {
-      return doc.name is string &&
-             (doc.empId == null || doc.empId is string) &&
-             (doc.subjects == null || doc.subjects is list) &&
-             (doc.active == null || doc.active is bool) &&
-             (doc.phone == null || doc.phone is string) &&
-             (doc.email == null || doc.email is string) &&
-             (doc.position == null || doc.position is string) &&
-             (doc.maxDailyClasses == null || doc.maxDailyClasses is number);
+      return doc.get('name', null) is string &&
+             (doc.get('empId', null) == null || doc.get('empId', null) is string) &&
+             (doc.get('subjects', null) == null || doc.get('subjects', null) is list) &&
+             (doc.get('active', null) == null || doc.get('active', null) is bool) &&
+             (doc.get('phone', null) == null || doc.get('phone', null) is string) &&
+             (doc.get('email', null) == null || doc.get('email', null) is string) &&
+             (doc.get('position', null) == null || doc.get('position', null) is string) &&
+             (doc.get('maxDailyClasses', null) == null || doc.get('maxDailyClasses', null) is number);
     }
 
     function isRoutine(doc) {
-      return doc.teacherId is string &&
-             (doc.teacherName == null || doc.teacherName is string) &&
-             doc.day is string &&
-             doc.version is string &&
-             doc.className is string &&
-             (doc.section == null || doc.section is string) &&
-             doc.subject is string &&
-             (doc.periodLabel == null || doc.periodLabel is string) &&
-             doc.startTime is string &&
-             doc.endTime is string &&
-             (doc.room == null || doc.room is string);
+      return doc.get('teacherId', null) is string &&
+             (doc.get('teacherName', null) == null || doc.get('teacherName', null) is string) &&
+             doc.get('day', null) is string &&
+             doc.get('version', null) is string &&
+             doc.get('className', null) is string &&
+             (doc.get('section', null) == null || doc.get('section', null) is string) &&
+             doc.get('subject', null) is string &&
+             (doc.get('periodLabel', null) == null || doc.get('periodLabel', null) is string) &&
+             doc.get('startTime', null) is string &&
+             doc.get('endTime', null) is string &&
+             (doc.get('room', null) == null || doc.get('room', null) is string);
     }
 
     function isAbsence(doc) {
-      return doc.date is string &&
-             doc.teacherId is string &&
-             (doc.reason == null || doc.reason is string) &&
-             (doc.type == null || doc.type is string) &&
-             doc.createdAt is string;
+      return doc.get('date', null) is string &&
+             doc.get('teacherId', null) is string &&
+             (doc.get('reason', null) == null || doc.get('reason', null) is string) &&
+             (doc.get('type', null) == null || doc.get('type', null) is string) &&
+             doc.get('createdAt', null) is string;
     }
 
     function isAssignment(doc) {
-      return doc.date is string &&
-             doc.routineSlotId is string &&
-             doc.absentTeacherId is string &&
-             doc.absentTeacherName is string &&
-             doc.className is string &&
-             (doc.section == null || doc.section is string) &&
-             doc.subject is string &&
-             (doc.periodLabel == null || doc.periodLabel is string) &&
-             doc.startTime is string &&
-             doc.endTime is string &&
-             (doc.version == null || doc.version is string) &&
-             (doc.proxyTeacherId == null || doc.proxyTeacherId is string) &&
-             (doc.proxyTeacherName == null || doc.proxyTeacherName is string) &&
-             (doc.status in ['ASSIGNED', 'UNASSIGNED', 'APPROVED', 'CANCELLED']) &&
-             (doc.note == null || doc.note is string) &&
-             (doc.generatedAt == null || doc.generatedAt is string) &&
-             doc.updatedAt is string;
+      return doc.get('date', null) is string &&
+             doc.get('routineSlotId', null) is string &&
+             doc.get('absentTeacherId', null) is string &&
+             doc.get('absentTeacherName', null) is string &&
+             doc.get('className', null) is string &&
+             (doc.get('section', null) == null || doc.get('section', null) is string) &&
+             doc.get('subject', null) is string &&
+             (doc.get('periodLabel', null) == null || doc.get('periodLabel', null) is string) &&
+             doc.get('startTime', null) is string &&
+             doc.get('endTime', null) is string &&
+             (doc.get('version', null) == null || doc.get('version', null) is string) &&
+             (doc.get('proxyTeacherId', null) == null || doc.get('proxyTeacherId', null) is string) &&
+             (doc.get('proxyTeacherName', null) == null || doc.get('proxyTeacherName', null) is string) &&
+             doc.get('status', null) in ['ASSIGNED', 'UNASSIGNED', 'APPROVED', 'CANCELLED'] &&
+             (doc.get('note', null) == null || doc.get('note', null) is string) &&
+             (doc.get('generatedAt', null) == null || doc.get('generatedAt', null) is string) &&
+             doc.get('updatedAt', null) is string;
     }
 
     function isSettings(doc) {
-      return (doc.maxDailyClasses == null || doc.maxDailyClasses is number) &&
-             (doc.classDedupeMigrated == null || doc.classDedupeMigrated is bool) &&
-             (doc.seeded == null || doc.seeded is bool) &&
-             (doc.seedVersion == null || doc.seedVersion is number) &&
-             (doc.currentDate == null || doc.currentDate is string);
+      return (doc.get('maxDailyClasses', null) == null || doc.get('maxDailyClasses', null) is number) &&
+             (doc.get('classDedupeMigrated', null) == null || doc.get('classDedupeMigrated', null) is bool) &&
+             (doc.get('seeded', null) == null || doc.get('seeded', null) is bool) &&
+             (doc.get('seedVersion', null) == null || doc.get('seedVersion', null) is number) &&
+             (doc.get('currentDate', null) == null || doc.get('currentDate', null) is string);
+    }
+
+    // Authentication & role helpers:
+    // - `request.auth.token.email` comes from the verified Firebase Auth ID token and cannot
+    //   be forged by the client.
+    // - dream@example.com  = Developer (read + write)
+    // - normal@example.com = Viewer    (read only)
+    function isDeveloper() {
+      return request.auth != null &&
+             request.auth.token.email == 'dream@example.com';
+    }
+
+    function isAllowedUser() {
+      return request.auth != null &&
+             (request.auth.token.email == 'dream@example.com' ||
+              request.auth.token.email == 'normal@example.com');
     }
 
     // IMPORTANT:
     // - `request.resource` only exists on write (create/update), never on read/delete.
     // - `resource` is null on create and must not be mixed with writes via `||`.
-    // - Collection queries (list) require unconditional `allow read` because Firestore
+    // - Collection queries (list) use `allow read` with a pure auth check because Firestore
     //   cannot prove field-shape predicates for unconstrained queries ("rules are not filters").
-    // No auth is used by this app, so reads and deletes are open and writes are shape-checked.
-    // Restrict with `request.auth != null` before exposing to untrusted users.
+    // All reads require one of the two signed-in accounts; every write (including delete
+    // and settings) requires the developer account on top of existing field-shape checks.
     match /teachers/{teacherId} {
-      allow read: if true;
-      allow create, update: if isTeacher(request.resource.data);
-      allow delete: if true;
+      allow read: if isAllowedUser();
+      allow create, update: if isDeveloper() && isTeacher(request.resource.data);
+      allow delete: if isDeveloper();
     }
     match /routines/{routineId} {
-      allow read: if true;
-      allow create, update: if isRoutine(request.resource.data);
-      allow delete: if true;
+      allow read: if isAllowedUser();
+      allow create, update: if isDeveloper() && isRoutine(request.resource.data);
+      allow delete: if isDeveloper();
     }
     match /absences/{absenceId} {
-      allow read: if true;
-      allow create, update: if isAbsence(request.resource.data);
-      allow delete: if true;
+      allow read: if isAllowedUser();
+      allow create, update: if isDeveloper() && isAbsence(request.resource.data);
+      allow delete: if isDeveloper();
     }
     match /assignments/{assignmentId} {
-      allow read: if true;
-      allow create, update: if isAssignment(request.resource.data);
-      allow delete: if true;
+      allow read: if isAllowedUser();
+      allow create, update: if isDeveloper() && isAssignment(request.resource.data);
+      allow delete: if isDeveloper();
     }
     match /settings/{settingsId} {
-      allow read: if true;
-      allow create, update: if isSettings(request.resource.data);
-      allow delete: if true;
+      allow read: if isAllowedUser();
+      allow create, update: if isDeveloper() && isSettings(request.resource.data);
+      allow delete: if isDeveloper();
     }
 
     // Block everything else.

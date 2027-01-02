@@ -1,6 +1,7 @@
 import seedTeachers from '../data/teachers.json';
 import seedRoutines from '../data/routines.json';
 import seedTimeMap from '../data/timeMap.json';
+import { assertWriteAllowed } from '../auth/roles.js';
 import {
   SEED_VERSION,
   normalizeTeacher,
@@ -172,6 +173,7 @@ export function writeState(state) {
 
 /** Mutator receives a deep copy. Return false to abort without saving. */
 export function updateState(mutator) {
+  assertWriteAllowed();
   const draft = clone(readState());
   const result = mutator(draft);
   if (result === false) return { ok: false, result: null, state: readState() };
@@ -180,6 +182,7 @@ export function updateState(mutator) {
 }
 
 export function resetState() {
+  assertWriteAllowed();
   cache = null;
   try { getStorage().removeItem(KEY); } catch { /* ignore */ }
   return readState();

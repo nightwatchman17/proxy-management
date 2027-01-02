@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, Save, Sparkles, CheckSquare, Square, X, AlertCircle,
-  Loader2, UserX, CheckCircle2, CalendarClock, Clock3,
+  Loader2, UserX, CheckCircle2, CalendarClock, Clock3, Eye, ArrowRight,
 } from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
 import { formatDateLabel, formatErrorList, DAY_FROM_DATE } from '../utils/format.js';
 import { ABSENCE_TYPES, normalizeAbsenceType } from '../services/domain.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 const TYPE_META = {
   'Absent': { Icon: UserX, className: 'border-rose-200 bg-rose-50 text-rose-700', active: 'border-rose-500 bg-rose-700 text-white ring-rose-300' },
@@ -14,6 +15,7 @@ const TYPE_META = {
 };
 
 export default function Absences({ date, onDone, onPlanGenerated }) {
+  const { canEdit } = useAuth();
   const [teachers, setTeachers] = useState([]);
   const [routines, setRoutines] = useState([]);
   const [savedAbsences, setSavedAbsences] = useState([]);
@@ -133,6 +135,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
 
   // Set (or clear) a teacher's absence type. Clicking the active type clears it.
   const setType = (id, type) => {
+    if (!canEdit) return;
     setTypes((prev) => {
       const next = new Map(prev);
       if (next.get(id) === type) next.delete(id);
@@ -142,6 +145,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   };
 
   const toggleAllVisible = () => {
+    if (!canEdit) return;
     setTypes((prev) => {
       const next = new Map(prev);
       if (allVisibleSelected) {
@@ -154,6 +158,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   };
 
   const selectVisible = () => {
+    if (!canEdit) return;
     setTypes((prev) => {
       const next = new Map(prev);
       for (const id of visibleIds) next.set(id, 'Absent');
@@ -164,6 +169,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   const buildEntries = () => [...types.entries()].map(([teacherId, type]) => ({ teacherId, type }));
 
   const saveOnly = async () => {
+    if (!canEdit) return;
     setBusy('save');
     setError(null);
     setSuccess('');
@@ -181,6 +187,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   };
 
   const saveAndGenerate = async () => {
+    if (!canEdit) return;
     setBusy('generate');
     setError(null);
     setSuccess('');
@@ -210,14 +217,20 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-800">Mark absences</h2>
-                <span className="badge bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">{types.size} selected</span>
+                <h2 className="text-base font-semibold text-slate-800">{canEdit ? 'Mark absences' : 'Saved absences'}</h2>
+                <span className="badge bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">{types.size} {canEdit ? 'selected' : 'recorded'}</span>
               </div>
               <p className="text-xs text-slate-600">{day} · {formatDateLabel(date)}{loading ? ' · loading saved absences…' : ''}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {!canEdit ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">
+                <Eye className="h-3.5 w-3.5" /> Read-only · Only developer can edit absences
+              </span>
+            ) : (
+            <>
             <button
               type="button"
               className="btn-secondary"
@@ -237,6 +250,8 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
               {busy === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy === 'generate' ? 'Generating proxies…' : 'Save & generate proxies'}
             </button>
+            </>
+            )}
           </div>
         </div>
 
@@ -258,16 +273,21 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             <option value="ALL">All subjects</option>
             {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={selectVisible} title={`Select all ${visibleIds.length} teachers currently shown (as Absent)`}>
-            <CheckSquare className="h-3.5 w-3.5" /> Select visible ({visibleIds.length})
-          </button>
-          <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={() => setTypes(new Map())} disabled={!types.size}>
-            <Square className="h-3.5 w-3.5" /> Clear all
-          </button>
+          {canEdit && (
+            <>
+              <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={selectVisible} title={`Select all ${visibleIds.length} teachers currently shown (as Absent)`}>
+                <CheckSquare className="h-3.5 w-3.5" /> Select visible ({visibleIds.length})
+              </button>
+              <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={() => setTypes(new Map())} disabled={!types.size}>
+                <Square className="h-3.5 w-3.5" /> Clear all
+              </button>
+            </>
+          )}
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
             <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-200" />
-            Selected only
+            {canEdit ? 'Selected only' : 'Absent only'}
           </label>
+          {canEdit && (
           <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
             <input
               className="input !py-1.5 text-xs"
@@ -280,6 +300,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
               <button type="button" className="badge bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200" title="Applies to all selected teachers on Save">applies to all</button>
             )}
           </div>
+          )}
         </div>
       </div>
 
@@ -300,21 +321,26 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
       {selectedList.length > 0 && (
         <div className="card mb-4 p-3">
           <div className="mb-2 flex items-center justify-between text-xs text-slate-600">
-            <span>Selected teachers ({selectedList.length}) — click a type to change, click active again to clear</span>
-            <span>Click × to remove before saving</span>
+            <span>
+              {canEdit
+                ? `Selected teachers (${selectedList.length}) — click a type to change, click active again to clear`
+                : `Absent / leave teachers (${selectedList.length}) on ${formatDateLabel(date)}`}
+            </span>
+            {canEdit && <span>Click × to remove before saving</span>}
           </div>
           <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
             {selectedList.map(({ teacher, type }) => {
               const meta = TYPE_META[type];
-              const Icon = meta.Icon;
               return (
                 <span key={teacher.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${meta.className}`}>
                   {teacher.empId && <span className="font-mono text-xs font-medium">{teacher.empId}</span>}
                   {teacher.name}
                   <span className="font-bold">{type === 'Absent' ? 'Absent' : type === 'Early Leave' ? 'EL' : 'LC'}</span>
-                  <button type="button" onClick={() => setType(teacher.id, type)} className="rounded-full p-0.5 hover:bg-black/10" aria-label={`Clear ${teacher.name}`}>
-                    <X className="h-3 w-3" />
-                  </button>
+                  {canEdit && (
+                    <button type="button" onClick={() => setType(teacher.id, type)} className="rounded-full p-0.5 hover:bg-black/10" aria-label={`Clear ${teacher.name}`}>
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
                 </span>
               );
             })}
@@ -328,16 +354,18 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
           <table className="data-table">
             <thead>
               <tr>
-                <th className="table-th w-12 text-center">
-                  <input
-                    ref={headerCheckRef}
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleAllVisible}
-                    className="h-4 w-4 cursor-pointer rounded border-slate-200"
-                    aria-label="Toggle all visible teachers"
-                  />
-                </th>
+                {canEdit && (
+                  <th className="table-th w-12 text-center">
+                    <input
+                      ref={headerCheckRef}
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      className="h-4 w-4 cursor-pointer rounded border-slate-200"
+                      aria-label="Toggle all visible teachers"
+                    />
+                  </th>
+                )}
                 <th className="table-th">Emp ID</th>
                 <th className="table-th">Teacher</th>
                 <th className="table-th">Position</th>
@@ -349,7 +377,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             <tbody>
               {visibleTeachers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm text-slate-500">
+                  <td colSpan={canEdit ? 7 : 6} className="py-12 text-center text-sm text-slate-500">
                     {loading ? 'Loading teachers…' : 'No teachers match the current filters.'}
                   </td>
                 </tr>
@@ -359,18 +387,20 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                 return (
                   <tr
                     key={t.id}
-                    className={`cursor-pointer ${type ? 'bg-blue-50 hover:bg-blue-100/80' : ''}`}
-                    onClick={() => { if (type) setType(t.id, type); }}
+                    className={canEdit ? `cursor-pointer ${type ? 'bg-blue-50 hover:bg-blue-100/80' : ''}` : (type ? 'bg-blue-50/60' : '')}
+                    onClick={canEdit ? () => { if (type) setType(t.id, type); } : undefined}
                   >
-                    <td className="table-td text-center" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(type)}
-                        onChange={() => (type ? setType(t.id, type) : setType(t.id, 'Absent'))}
-                        className="h-4 w-4 cursor-pointer rounded border-slate-200"
-                        aria-label={`Mark ${t.name}`}
-                      />
-                    </td>
+                    {canEdit && (
+                      <td className="table-td text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(type)}
+                          onChange={() => (type ? setType(t.id, type) : setType(t.id, 'Absent'))}
+                          className="h-4 w-4 cursor-pointer rounded border-slate-200"
+                          aria-label={`Mark ${t.name}`}
+                        />
+                      </td>
+                    )}
                     <td className="table-td font-mono text-xs font-semibold text-slate-700">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
                     <td className="table-td">
                       <span className={`font-semibold ${type ? 'text-blue-800' : 'text-slate-800'}`}>{t.name}</span>
@@ -394,29 +424,43 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                         </span>
                       </div>
                     </td>
-                    <td className="table-td" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center gap-1">
-                        {ABSENCE_TYPES.map((tname) => {
-                          const meta = TYPE_META[tname];
+                    <td className="table-td">
+                      {canEdit ? (
+                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                          {ABSENCE_TYPES.map((tname) => {
+                            const meta = TYPE_META[tname];
+                            const Icon = meta.Icon;
+                            const active = type === tname;
+                            return (
+                              <button
+                                key={tname}
+                                type="button"
+                                onClick={() => setType(t.id, tname)}
+                                title={tname}
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
+                                  active ? meta.active : `${meta.className} hover:opacity-80`
+                                }`}
+                              >
+                                <Icon className="h-3 w-3" />
+                                <span className="hidden lg:inline">{tname}</span>
+                                <span className="lg:hidden">{tname === 'Absent' ? 'A' : tname === 'Early Leave' ? 'EL' : 'LC'}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : type ? (
+                        (() => {
+                          const meta = TYPE_META[type] || TYPE_META.Absent;
                           const Icon = meta.Icon;
-                          const active = type === tname;
                           return (
-                            <button
-                              key={tname}
-                              type="button"
-                              onClick={() => setType(t.id, tname)}
-                              title={tname}
-                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${
-                                active ? meta.active : `${meta.className} hover:opacity-80`
-                              }`}
-                            >
-                              <Icon className="h-3 w-3" />
-                              <span className="hidden lg:inline">{tname}</span>
-                              <span className="lg:hidden">{tname === 'Absent' ? 'A' : tname === 'Early Leave' ? 'EL' : 'LC'}</span>
-                            </button>
+                            <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold ${meta.className}`}>
+                              <Icon className="h-3.5 w-3.5" /> {type}
+                            </span>
                           );
-                        })}
-                      </div>
+                        })()
+                      ) : (
+                        <span className="text-xs text-slate-500">Present</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -424,11 +468,21 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-600">
-          <span>Showing {visibleTeachers.length} teachers · Pick a type per teacher (click active again to clear)</span>
-          <button type="button" className="font-semibold text-blue-600 hover:text-blue-700" onClick={saveAndGenerate} disabled={busy !== null || loading}>
-            Save & generate proxies ↑
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600">
+          <span>
+            {canEdit
+              ? `Showing ${visibleTeachers.length} teachers · Pick a type per teacher (click active again to clear)`
+              : `Showing ${visibleTeachers.length} teachers · Read-only view of saved records`}
+          </span>
+          {canEdit ? (
+            <button type="button" className="font-semibold text-blue-600 hover:text-blue-700" onClick={saveAndGenerate} disabled={busy !== null || loading}>
+              Save & generate proxies ↑
+            </button>
+          ) : (
+            <button type="button" className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700" onClick={() => onDone?.()}>
+              View proxy assignments <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
     </div>

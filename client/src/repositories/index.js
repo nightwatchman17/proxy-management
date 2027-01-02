@@ -9,6 +9,7 @@
 import { isFirebaseConfigured } from '../firebase.js';
 import { repository as firebaseRepository } from './firebaseStore.js';
 import { readState, updateState, resetState, clone } from './store.js';
+import { assertWriteAllowed } from '../auth/roles.js';
 import { todayLocalISO, isValidDateString } from '../utils/format.js';
 import { generateProxyPlan } from '../services/proxyEngine.js';
 import { buildTeacherDayLoad, validateCandidate, hasDuplicateActiveClassAssignment } from '../services/validation.js';
@@ -36,6 +37,7 @@ import {
 const maxLimit = (state) => (Number.isFinite(state.settings?.maxDailyClasses) ? state.settings.maxDailyClasses : 5);
 
 function patchAssignmentRaw(id, patch) {
+  assertWriteAllowed();
   let updated = null;
   updateState((draft) => {
     const idx = draft.assignments.findIndex((a) => a.id === id);
@@ -50,6 +52,7 @@ function patchAssignmentRaw(id, patch) {
 
 /** Raw insert used ONLY after planSaveAssignments validation (or internal persist). Never re-validates. */
 function persistMany(rows) {
+  assertWriteAllowed();
   const now = new Date().toISOString();
   const entries = asArray(rows).map((a) => {
     const { _meta, id: _dropId, ...rest } = a;
@@ -93,6 +96,7 @@ const teachers = {
   async listWithStats(date) { return this.withStats(date); },
 
   async create(payload) {
+    assertWriteAllowed();
     if (!str(payload?.name)) throw new Error('Name is required');
     const teacher = normalizeTeacher(payload, uid('t'));
     updateState((draft) => {
@@ -103,6 +107,7 @@ const teachers = {
   },
 
   async update(id, patch) {
+    assertWriteAllowed();
     let updated = null;
     updateState((draft) => {
       const idx = draft.teachers.findIndex((t) => t.id === id);
@@ -117,6 +122,7 @@ const teachers = {
   },
 
   async remove(id) {
+    assertWriteAllowed();
     let removed = false;
     updateState((draft) => {
       const next = draft.teachers.filter((t) => t.id !== id);
@@ -141,6 +147,7 @@ const routines = {
   async get(id) { return clone(readState().routines.find((r) => r.id === id) || null); },
 
   async create(payload) {
+    assertWriteAllowed();
     const state = readState();
     const teacher = state.teachers.find((t) => t.id === payload.teacherId);
     if (!teacher) throw new Error('Please select a valid teacher');
@@ -154,6 +161,7 @@ const routines = {
   },
 
   async update(id, patch) {
+    assertWriteAllowed();
     let updated = null;
     updateState((draft) => {
       const idx = draft.routines.findIndex((r) => r.id === id);
@@ -178,6 +186,7 @@ const routines = {
    * If anything fails validation, `updateState` throws before writeState -> nothing saved.
    */
   async applyTeacherChanges(payload = {}) {
+    assertWriteAllowed();
     let resultPlan = null;
     updateState((draft) => {
       resultPlan = prepareTeacherRoutineWrite({
@@ -208,6 +217,7 @@ const routines = {
   },
 
   async remove(id) {
+    assertWriteAllowed();
     let removed = false;
     updateState((draft) => {
       const next = draft.routines.filter((r) => r.id !== id);
@@ -218,6 +228,7 @@ const routines = {
   },
 
   async bulkReplace(items) {
+    assertWriteAllowed();
     const normalized = asArray(items).map((p, i) => normalizeRoutine(p, p.id || `r_${i + 1}`));
     normalized.forEach(validateRoutine);
     updateState((draft) => { draft.routines = normalized; });
@@ -240,6 +251,7 @@ const absences = {
    * - creates newly selected absences
    */
   async set(date, entries, reason = undefined) {
+    assertWriteAllowed();
     if (!date) throw new Error('date is required');
     const idList = [...new Set(asArray(entries).map((e) => (typeof e === 'string' ? e : str(e && e.teacherId))).filter(Boolean))];
     const idSet = new Set(idList);
@@ -284,6 +296,7 @@ const absences = {
   },
 
   async add(date, teacherId, reason = '', type = 'Absent') {
+    assertWriteAllowed();
     const existing = readState().absences.find((a) => a.date === date && a.teacherId === teacherId);
     if (existing) return clone(existing);
     const entry = { id: uid('a'), date, teacherId: str(teacherId), type: normalizeAbsenceType(type), reason: reason === undefined ? '' : str(reason), createdAt: new Date().toISOString() };
@@ -292,6 +305,7 @@ const absences = {
   },
 
   async remove(date, teacherId) {
+    assertWriteAllowed();
     let removed = false;
     updateState((draft) => {
       const next = draft.absences.filter((a) => !(a.date === date && a.teacherId === teacherId));
@@ -319,6 +333,7 @@ const assignments = {
 
   /** Validated batch create across one or more dates (atomic on any error). */
   async createMany(items) {
+    assertWriteAllowed();
     const rows = asArray(items);
     if (rows.some((a) => !str(a?.date))) throw new Error('date is required for every assignment');
     if (!rows.length) return [];
@@ -353,6 +368,7 @@ const assignments = {
 
   /** Validated manual override / approve / cancel. Patches the same record id in place. */
   async update(id, patch = {}) {
+    assertWriteAllowed();
     const state = readState();
     const existing = state.assignments.find((a) => a.id === id);
     if (!existing) throw new Error('Assignment not found');
@@ -436,6 +452,7 @@ const assignments = {
 
   /** Re-picks the best proxy for an existing assignment in place (no new row, no self-conflict). */
   async regenerate(id) {
+    assertWriteAllowed();
     const state = readState();
     const existing = state.assignments.find((a) => a.id === id);
     if (!existing) throw new Error('Assignment not found');
@@ -500,6 +517,7 @@ const assignments = {
 
   /** Sync absences (preserving per-teacher reasons) and return a fresh unsaved plan with plan_* ids. */
   async generate(date, absentTeacherIds) {
+    assertWriteAllowed();
     if (!date) throw new Error('date is required');
     await absences.set(date, asArray(absentTeacherIds), undefined);
     const state = readState();
@@ -518,6 +536,7 @@ const assignments = {
 
   /** Validate every row atomically with shared rules, then persist with fresh as_* ids. */
   async save(date, items) {
+    assertWriteAllowed();
     if (!date) throw new Error('date is required');
     if (!asArray(items).length) throw new Error('assignments array is required');
     const state = readState();
@@ -539,6 +558,7 @@ const assignments = {
   },
 
   async removeByDate(date) {
+    assertWriteAllowed();
     let count = 0;
     updateState((draft) => {
       const next = draft.assignments.filter((a) => a.date !== date);
@@ -570,6 +590,7 @@ const settings = {
     return isValidDateString(d) ? d : todayLocalISO();
   },
   async setCurrentDate(date) {
+    assertWriteAllowed();
     const d = str(date);
     if (!isValidDateString(d)) return;
     updateState((draft) => {
@@ -582,7 +603,7 @@ export const repository = isFirebaseConfigured()
   ? firebaseRepository
   : {
     health: async () => ({ ok: true, storageMode: 'localStorage' }),
-    reset: async () => { resetState(); return { ok: true }; },
+    reset: async () => { assertWriteAllowed(); resetState(); return { ok: true }; },
     teachers,
     routines,
     absences,

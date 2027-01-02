@@ -19,7 +19,7 @@ import DatePicker from './DatePicker.jsx';
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, desc: "Today's summary and quick actions" },
   { id: 'teachers', label: 'Teachers', icon: Users, desc: 'Teacher list, details, and proxy totals' },
-  { id: 'routines', label: 'Routines', icon: CalendarClock, desc: 'Class schedules and routine slots' },
+  { id: 'routines', label: 'Routines', icon: CalendarClock, desc: 'Weekly class routines' },
   { id: 'absences', label: 'Absences', icon: UserX, desc: 'Mark absent teachers and generate proxies' },
   { id: 'summary', label: 'Summary', icon: BarChart3, desc: 'Teacher-wise proxy and absence summary' },
   { id: 'assignments', label: 'Assignments', icon: ClipboardCheck, desc: 'Review, approve, and save proxy assignments' },

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users, TrendingUp, CalendarClock, Clock3, UserX, RefreshCw, AlertCircle, X,
-  Search, CalendarRange,
+  Search, CalendarRange, Download,
 } from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
 import { computePeriodSummary } from '../services/domain.js';
@@ -26,6 +26,7 @@ export default function Summary({ date }) {
   const [absences, setAbsences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloading, setDownloading] = useState(false);
 
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('ytd'); // 'ytd' (1 Jan – selected date) | 'month'
@@ -131,6 +132,157 @@ export default function Summary({ date }) {
   const monthNameText = mode === 'month' ? MONTH_NAMES[Number(selectedMonth.slice(5, 7)) - 1] : '';
   const monthYearText = mode === 'month' ? `${monthNameText} ${selectedMonth.slice(0, 4)}` : '';
 
+  const downloadPdf = async () => {
+    const { jsPDF } = await import('jspdf');
+
+    // Portrait A4: simple, clean, fits 50 fixed rows per page.
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 28;
+    const contentWidth = pageWidth - margin * 2;
+
+    const ROWS_PER_PAGE = 50;
+    const rowH = 13;
+    const headerH = 16;
+
+    const columns = [
+      { key: 'sl', label: 'SL', width: 28, align: 'center' },
+      { key: 'empId', label: 'Emp ID', width: 52, align: 'center' },
+      { key: 'name', label: 'Name', width: 150, align: 'left' },
+      { key: 'position', label: 'Position', width: 129, align: 'left' },
+      { key: 'proxyTotal', label: 'Proxy', width: 45, align: 'center' },
+      { key: 'earlyLeave', label: 'Early Leave', width: 50, align: 'center' },
+      { key: 'lateComing', label: 'Late', width: 40, align: 'center' },
+      { key: 'absentCount', label: 'Absent', width: 45, align: 'center' },
+    ];
+    // Fit columns exactly to printable width.
+    const baseWidth = columns.reduce((s, c) => s + c.width, 0);
+    const scale = contentWidth / baseWidth;
+    for (const c of columns) c.width = Math.floor(c.width * scale);
+    columns[2].width += contentWidth - columns.reduce((s, c) => s + c.width, 0); // absorb rounding into Name
+
+    const safe = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+    const ellipsize = (value, maxWidth) => {
+      const text = safe(value) || '—';
+      if (doc.getTextWidth(text) <= maxWidth) return text;
+      let out = text;
+      while (out.length > 1 && doc.getTextWidth(`${out}…`) > maxWidth) out = out.slice(0, -1);
+      return `${out}…`;
+    };
+
+    const rangeLabel = `${formatDateLabel(range.fromDate)} to ${formatDateLabel(range.toDate)}`;
+    const periodLabel = mode === 'month' ? `Month: ${monthYearText}` : `Date: ${rangeLabel}`;
+
+    const fileFrom = range.fromDate || 'start';
+    const fileTo = range.toDate || 'end';
+    const fileName = mode === 'month'
+      ? `proxy-summary-${selectedMonth}.pdf`
+      : `proxy-summary-${fileFrom}-to-${fileTo}.pdf`;
+
+    const reportRows = filtered.map((r, idx) => ({
+      sl: idx + 1,
+      empId: r.empId || '—',
+      name: r.name || '—',
+      position: r.position || '—',
+      proxyTotal: r.proxyTotal || 0,
+      earlyLeave: r.earlyLeave || 0,
+      lateComing: r.lateComing || 0,
+      absentCount: r.absentCount || 0,
+    }));
+
+    const totalPages = Math.max(1, Math.ceil(reportRows.length / ROWS_PER_PAGE));
+
+    const drawPage = (pageNumber, pageRows) => {
+      if (pageNumber > 1) doc.addPage();
+
+      // Simple header: title + date/period only.
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('Proxy Summary Report', margin, margin + 10);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text(periodLabel, margin, margin + 26);
+      if (mode === 'month') {
+        // Show actual date span for month too, small and clear.
+        doc.setFontSize(9);
+        doc.text(`(${rangeLabel})`, margin + doc.getTextWidth(periodLabel) + 8, margin + 26);
+      }
+
+      const tableTop = margin + 40;
+      const tableHeight = headerH + ROWS_PER_PAGE * rowH;
+      const tableBottom = tableTop + tableHeight;
+
+      // Table header.
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.6);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+
+      let x = margin;
+      for (const col of columns) {
+        doc.rect(x, tableTop, col.width, headerH, 'S');
+        const tx = col.align === 'center' ? x + col.width / 2 : x + 4;
+        doc.text(col.label, tx, tableTop + 11, { align: col.align === 'center' ? 'center' : 'left' });
+        x += col.width;
+      }
+
+      // Data rows (always draw 50 row slots so every page has a clean full grid).
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setLineWidth(0.4);
+      for (let i = 0; i < ROWS_PER_PAGE; i += 1) {
+        const row = pageRows[i] || null;
+        const y = tableTop + headerH + i * rowH;
+        let cx = margin;
+        for (const col of columns) {
+          doc.rect(cx, y, col.width, rowH, 'S');
+          if (row) {
+            const raw = row[col.key];
+            const value = raw === 0 ? '0' : (safe(raw) || '—');
+            const tx = col.align === 'center' ? cx + col.width / 2 : cx + 4;
+            const maxW = col.width - 8;
+            const text = col.align === 'center' ? String(value) : ellipsize(String(value), maxW);
+            doc.text(text, tx, y + 9.5, { align: col.align === 'center' ? 'center' : 'left' });
+          }
+          cx += col.width;
+        }
+      }
+
+      // Outer border (crisp).
+      doc.setLineWidth(0.8);
+      doc.rect(margin, tableTop, contentWidth, tableHeight, 'S');
+
+      // Small page number only.
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(60, 60, 60);
+      doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 18, { align: 'right' });
+      doc.setTextColor(0, 0, 0);
+    };
+
+    for (let p = 0; p < totalPages; p += 1) {
+      const start = p * ROWS_PER_PAGE;
+      drawPage(p + 1, reportRows.slice(start, start + ROWS_PER_PAGE));
+    }
+
+    doc.save(fileName);
+  };
+
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    setError('');
+    try {
+      await downloadPdf();
+    } catch (e) {
+      setError(e?.message || 'Failed to download PDF report');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {error && (
@@ -149,9 +301,15 @@ export default function Summary({ date }) {
               Default covers 1 January to the selected working date.
             </p>
           </div>
-          <button type="button" className="btn-secondary" onClick={load} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" onClick={load} disabled={loading || downloading}>
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+            <button type="button" className="btn-primary" onClick={handleDownloadPdf} disabled={loading || downloading || filtered.length === 0}>
+              <Download className={`h-4 w-4 ${downloading ? 'animate-pulse' : ''}`} />
+              {downloading ? 'Preparing PDF…' : 'Download PDF'}
+            </button>
+          </div>
         </div>
 
         <div className="space-y-4 p-5">

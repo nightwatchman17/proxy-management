@@ -13,7 +13,7 @@ import {
   classAssignmentKey,
   hasDuplicateActiveClassAssignment,
 } from './validation.js';
-import { toMinutes } from '../utils/time.js';
+import { toMinutes, intervalsOverlap } from '../utils/time.js';
 import { isValidDateString } from '../utils/format.js';
 
 export const SEED_VERSION = 2;
@@ -710,6 +710,425 @@ export function buildDailyDashboard({
     busiest,
     absentList,
     recentAbsences: absentList,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Routine matrix grouping & safe, teacher-scoped routine editing      */
+/* ------------------------------------------------------------------ */
+
+export const ROUTINE_SHIFTS = ['U', 'M', 'D'];
+
+export const ROUTINE_EDITABLE_FIELDS = [
+  'teacherId', 'teacherName', 'day', 'version', 'className', 'section',
+  'subject', 'periodLabel', 'startTime', 'endTime', 'room',
+];
+
+/**
+ * Resolve a slot's shift (M/D/U) and numeric period from its bell times.
+ * Custom-time slots fall back to the number in `periodLabel` (shift: null, exact: false).
+ */
+export function findRoutineShiftPeriod(slot = {}, timeMap = {}) {
+  const st = str(slot.startTime);
+  const et = str(slot.endTime);
+  const tm = timeMap && typeof timeMap === 'object' ? timeMap : {};
+  for (const sh of ROUTINE_SHIFTS) {
+    const mapForShift = tm[sh];
+    if (!mapForShift || typeof mapForShift !== 'object') continue;
+    for (const pKey of Object.keys(mapForShift)) {
+      const pair = mapForShift[pKey];
+      if (Array.isArray(pair) && pair[0] === st && pair[1] === et) {
+        return { shift: sh, period: Number(pKey), exact: true };
+      }
+    }
+  }
+  const m = str(slot.periodLabel).match(/\d+/);
+  const parsed = m ? Number(m[0]) : null;
+  const period = parsed !== null && Number.isInteger(parsed) && parsed >= 1 ? parsed : null;
+  return { shift: null, period, exact: false };
+}
+
+const routineShiftRank = (sh) => (sh === 'U' ? 0 : sh === 'M' ? 1 : sh === 'D' ? 2 : 3);
+const routineVersionRank = (v) => (v === 'NDMSC' ? 0 : v === 'JIDSC' ? 1 : 2);
+
+/**
+ * Group routine slots into Excel-style weekly blocks keyed by (teacherId, version, shift).
+ * Every block has periods 1..7 and cellMap[day][period] -> sorted slot list (never drops
+ * parallel slots or custom-time slots).
+ */
+export function groupRoutineBlocks({ routines = [], teachers = [], timeMap = {} } = {}) {
+  const teacherById = new Map(asArray(teachers).map((t) => [t.id, t]));
+  const byKey = new Map();
+
+  for (const raw of asArray(routines)) {
+    if (!raw || !str(raw.teacherId)) continue;
+    const slot = normalizeRoutine(raw, str(raw.id));
+    const { shift, period } = findRoutineShiftPeriod(slot, timeMap);
+    const shiftKey = shift || 'CUSTOM';
+    const key = `${slot.teacherId}|${slot.version}|${shiftKey}`;
+
+    let group = byKey.get(key);
+    if (!group) {
+      const t = teacherById.get(slot.teacherId);
+      group = {
+        key,
+        teacherId: slot.teacherId,
+        teacherName: t?.name || slot.teacherName || slot.teacherId,
+        empId: t?.empId || '',
+        teacherActive: t ? t.active !== false : true,
+        version: slot.version || 'NDMSC',
+        shift: shiftKey,
+        subject: '',
+        subjects: [],
+        slots: [],
+        slotIds: [],
+        cellMap: {},
+        days: [],
+        periods: [1, 2, 3, 4, 5, 6, 7],
+        count: 0,
+        _subjectCounts: new Map(),
+        _periodSet: new Set([1, 2, 3, 4, 5, 6, 7]),
+      };
+      byKey.set(key, group);
+    }
+    group.slots.push(slot);
+    group._subjectCounts.set(slot.subject, (group._subjectCounts.get(slot.subject) || 0) + 1);
+    if (period !== null) group._periodSet.add(period);
+  }
+
+  const blocks = [];
+  for (const g of byKey.values()) {
+    const subjectsSorted = [...g._subjectCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    g.subject = subjectsSorted[0]?.[0] || '';
+    g.subjects = subjectsSorted.map(([s]) => s).filter(Boolean).sort((a, b) => a.localeCompare(b));
+
+    const periodList = [...g._periodSet].sort((a, b) => a - b);
+    g.periods = periodList.length ? periodList : [1, 2, 3, 4, 5, 6, 7];
+
+    const sortedSlots = [...g.slots].sort((a, b) => {
+      const da = DAYS_OF_WEEK.indexOf(a.day);
+      const db = DAYS_OF_WEEK.indexOf(b.day);
+      return (da === -1 ? 99 : da) - (db === -1 ? 99 : db)
+        || a.startTime.localeCompare(b.startTime)
+        || a.endTime.localeCompare(b.endTime)
+        || a.className.localeCompare(b.className)
+        || a.id.localeCompare(b.id);
+    });
+
+    const cellMap = {};
+    const daySet = new Set();
+    for (const s of sortedSlots) {
+      const { period } = findRoutineShiftPeriod(s, timeMap);
+      const p = period || 1;
+      if (!cellMap[s.day]) cellMap[s.day] = {};
+      if (!cellMap[s.day][p]) cellMap[s.day][p] = [];
+      cellMap[s.day][p].push(s);
+      daySet.add(s.day);
+    }
+
+    delete g._subjectCounts;
+    delete g._periodSet;
+    g.slots = sortedSlots;
+    g.slotIds = sortedSlots.map((s) => s.id);
+    g.cellMap = cellMap;
+    g.days = DAYS_OF_WEEK.filter((d) => daySet.has(d));
+    g.count = sortedSlots.length;
+    blocks.push(g);
+  }
+
+  blocks.sort((a, b) =>
+    a.teacherName.localeCompare(b.teacherName)
+    || routineVersionRank(a.version) - routineVersionRank(b.version)
+    || a.version.localeCompare(b.version)
+    || routineShiftRank(a.shift) - routineShiftRank(b.shift)
+    || a.subject.localeCompare(b.subject)
+  );
+  return blocks;
+}
+
+const routineExactKey = (s) => [
+  normalizeDay(s.day),
+  str(s.startTime),
+  str(s.endTime),
+  str(s.className).toLowerCase(),
+  str(s.section).toLowerCase(),
+  str(s.subject).toLowerCase(),
+  str(s.version).toLowerCase(),
+].join('|');
+
+const emptyRoutinePlan = (errors) => ({
+  ok: false,
+  errors,
+  warnings: [],
+  creates: [],
+  updates: [],
+  deletes: [],
+  stats: { createCount: 0, updateCount: 0, deleteCount: 0, unchangedCount: 0, totalAfter: 0 },
+  impact: { removedAssignmentRefs: 0, updatedAssignmentRefs: 0, futureAssignmentRefs: 0 },
+});
+
+/**
+ * Pure, all-or-nothing planner for editing ONE teacher's routine block/grid.
+ *
+ * Scope & ID safety:
+ * - Only slot IDs present in `originalSlots` (all belonging to `teacherId`) may be
+ *   updated (via `existingId`) or removed (omitted from `draftSlots`).
+ * - Updates KEEP their existing `id`, so saved assignments' `routineSlotId` links stay valid.
+ * - Rows without `existingId` become `creates` (adapters assign fresh `r_*` IDs).
+ * - Draft rows must have a non-blank className (UI omits blank/free cells from `draftSlots`).
+ * - Never touches assignments/absences: `impact` is reported for confirmation UI only.
+ */
+export function planTeacherRoutineChanges({
+  teacherId,
+  originalSlots = [],
+  draftSlots = [],
+  otherTeacherSlots = [],
+  teachers = [],
+  assignments = [],
+  referenceDate = '',
+} = {}) {
+  const tid = str(teacherId);
+  const teacher = asArray(teachers).find((t) => t.id === tid);
+  if (!tid || !teacher) return emptyRoutinePlan(['Please select a valid teacher']);
+
+  const errors = [];
+  const originalById = new Map();
+  for (const s of asArray(originalSlots)) {
+    if (!s || !str(s.id)) continue;
+    const id = str(s.id);
+    if (s.teacherId !== tid) {
+      errors.push(`Scope error: original slot ${id} belongs to a different teacher`);
+      continue;
+    }
+    originalById.set(id, normalizeRoutine(s, id));
+  }
+  if (errors.length) return emptyRoutinePlan(errors);
+
+  const outsideSlots = asArray(otherTeacherSlots)
+    .filter((s) => s && s.teacherId === tid && !originalById.has(str(s.id)))
+    .map((s) => normalizeRoutine(s, str(s.id)));
+
+  const seenIds = new Set();
+  const keptIds = new Set();
+  const creates = [];
+  const updates = [];
+  const validDraftNormalized = [];
+  const dupKeys = new Map();
+
+  asArray(draftSlots).forEach((row, idx) => {
+    const rowNum = idx + 1;
+    const day = normalizeDay(row?.day);
+    const periodNum = Number(row?.period);
+    const periodLabel = str(row?.periodLabel) || (Number.isInteger(periodNum) && periodNum > 0 ? `Period ${periodNum}` : '');
+    const context = `${day || `Row ${rowNum}`}${periodLabel ? `, ${periodLabel}` : ''} (class "${str(row?.className) || '—'}")`;
+
+    const existingId = str(row?.existingId);
+    let isUpdate = false;
+    if (existingId) {
+      if (seenIds.has(existingId)) {
+        errors.push(`${context}: slot ${existingId} is listed more than once`);
+        return;
+      }
+      seenIds.add(existingId);
+      if (!originalById.has(existingId)) {
+        errors.push(`${context}: slot ${existingId} is outside the routine block being edited`);
+        return;
+      }
+      isUpdate = true;
+    }
+
+    const candidate = normalizeRoutine({
+      id: existingId || undefined,
+      teacherId: tid,
+      teacherName: teacher.name,
+      day,
+      version: row?.version,
+      className: row?.className,
+      section: row?.section,
+      subject: row?.subject,
+      periodLabel,
+      startTime: row?.startTime,
+      endTime: row?.endTime,
+      room: row?.room,
+    }, existingId || undefined);
+
+    const rowErrs = [];
+    if (!DAYS_OF_WEEK.includes(candidate.day)) rowErrs.push(`invalid day "${candidate.day || ''}"`);
+    if (!candidate.version) rowErrs.push('version is required');
+    if (!candidate.className) rowErrs.push('class is required');
+    if (!candidate.subject) rowErrs.push('subject is required');
+    if (!candidate.periodLabel) rowErrs.push('period is required');
+    if (!isValidTimeInterval(candidate.startTime, candidate.endTime)) {
+      rowErrs.push(`invalid time range "${candidate.startTime || '—'}–${candidate.endTime || '—'}" (HH:MM, start before end)`);
+    }
+    if (rowErrs.length) {
+      errors.push(`${context}: ${rowErrs.join('; ')}`);
+      return;
+    }
+
+    const exKey = routineExactKey(candidate);
+    if (dupKeys.has(exKey)) {
+      errors.push(`${context}: duplicates ${dupKeys.get(exKey)} (same day, time, class, subject, version)`);
+    } else {
+      dupKeys.set(exKey, context);
+    }
+    const clashOutside = outsideSlots.find((o) => routineExactKey(o) === exKey);
+    if (clashOutside) {
+      errors.push(`${context}: identical slot already exists for this teacher outside this block (${clashOutside.day} ${clashOutside.startTime}–${clashOutside.endTime})`);
+    }
+
+    validDraftNormalized.push(candidate);
+    if (isUpdate) {
+      keptIds.add(existingId);
+      const orig = originalById.get(existingId);
+      if (ROUTINE_EDITABLE_FIELDS.some((f) => candidate[f] !== orig[f])) updates.push(candidate);
+    } else {
+      creates.push(candidate);
+    }
+  });
+
+  if (errors.length) return emptyRoutinePlan(errors);
+
+  const deletes = [...originalById.keys()].filter((id) => !keptIds.has(id));
+
+  // Non-blocking overlap warnings (self double-booking inside draft and vs other blocks)
+  const warnings = [];
+  const overlapPool = [...validDraftNormalized, ...outsideSlots];
+  const byDay = new Map();
+  for (const s of overlapPool) {
+    if (!isValidTimeInterval(s.startTime, s.endTime)) continue;
+    if (!byDay.has(s.day)) byDay.set(s.day, []);
+    byDay.get(s.day).push(s);
+  }
+  for (const [day, listForDay] of byDay.entries()) {
+    for (let i = 0; i < listForDay.length; i += 1) {
+      for (let j = i + 1; j < listForDay.length; j += 1) {
+        const a = listForDay[i];
+        const b = listForDay[j];
+        if (intervalsOverlap(a.startTime, a.endTime, b.startTime, b.endTime)) {
+          warnings.push(`${day}: ${a.className} (${a.startTime}–${a.endTime}) overlaps ${b.className} (${b.startTime}–${b.endTime})`);
+        }
+      }
+    }
+  }
+
+  const deletedSet = new Set(deletes);
+  const updatedSet = new Set(updates.map((u) => u.id));
+  const refDate = str(referenceDate);
+  let removedAssignmentRefs = 0;
+  let updatedAssignmentRefs = 0;
+  let futureAssignmentRefs = 0;
+  for (const a of asArray(assignments)) {
+    if (!a || a.status === 'CANCELLED' || !a.routineSlotId) continue;
+    const inDel = deletedSet.has(a.routineSlotId);
+    const inUpd = updatedSet.has(a.routineSlotId);
+    if (inDel) removedAssignmentRefs += 1;
+    if (inUpd) updatedAssignmentRefs += 1;
+    if ((inDel || inUpd) && refDate && str(a.date) >= refDate) futureAssignmentRefs += 1;
+  }
+
+  return {
+    ok: true,
+    errors: [],
+    warnings: [...new Set(warnings)],
+    creates,
+    updates,
+    deletes,
+    stats: {
+      createCount: creates.length,
+      updateCount: updates.length,
+      deleteCount: deletes.length,
+      unchangedCount: keptIds.size - updates.length,
+      totalAfter: outsideSlots.length + keptIds.size + creates.length,
+    },
+    impact: { removedAssignmentRefs, updatedAssignmentRefs, futureAssignmentRefs },
+  };
+}
+
+/**
+ * Validate & materialize a teacher-scoped routine write shared by local & Firebase adapters.
+ * Throws (nothing written) if any target/update ID is missing, belongs to another teacher,
+ * overlaps deleteIds, or fails routine validation. Never mutates inputs.
+ */
+export function prepareTeacherRoutineWrite({
+  teacherId,
+  upserts = [],
+  deleteIds = [],
+  currentRoutines = [],
+  teachers = [],
+  idFactory = () => uid('r'),
+} = {}) {
+  const tid = str(teacherId);
+  const teacher = asArray(teachers).find((t) => t.id === tid);
+  if (!teacher) throw new Error('Please select a valid teacher');
+
+  const currentById = new Map(asArray(currentRoutines).map((r) => [r.id, r]));
+  const touchedIds = new Set();
+  const delSet = new Set(asArray(deleteIds).map(str).filter(Boolean));
+
+  for (const id of delSet) {
+    const existing = currentById.get(id);
+    if (!existing) throw new Error(`Routine slot ${id} not found`);
+    if (existing.teacherId !== tid) throw new Error(`Cannot delete routine slot ${id}: it belongs to a different teacher`);
+  }
+
+  const slots = [];
+  const newIds = [];
+  const updateIds = [];
+
+  for (const raw of asArray(upserts)) {
+    if (str(raw?.teacherId) !== tid) {
+      throw new Error('Every routine slot in this batch must belong to the selected teacher');
+    }
+    const requestedId = str(raw?.id);
+    let id;
+    let isNew = false;
+    if (requestedId) {
+      if (touchedIds.has(requestedId)) throw new Error(`Duplicate update for routine slot ${requestedId}`);
+      if (delSet.has(requestedId)) throw new Error(`Routine slot ${requestedId} cannot be both updated and deleted`);
+      const existing = currentById.get(requestedId);
+      if (!existing) throw new Error(`Routine slot ${requestedId} not found`);
+      if (existing.teacherId !== tid) {
+        throw new Error(`Cannot modify routine slot ${requestedId}: it belongs to a different teacher`);
+      }
+      id = requestedId;
+      updateIds.push(id);
+    } else {
+      id = str(idFactory());
+      if (!id || currentById.has(id) || touchedIds.has(id)) {
+        throw new Error('Could not allocate a unique routine slot ID');
+      }
+      isNew = true;
+      newIds.push(id);
+    }
+    touchedIds.add(id);
+
+    const slot = normalizeRoutine({
+      id,
+      teacherId: tid,
+      teacherName: teacher.name,
+      day: raw.day,
+      version: raw.version,
+      className: raw.className,
+      section: raw.section,
+      subject: raw.subject,
+      periodLabel: raw.periodLabel,
+      startTime: raw.startTime,
+      endTime: raw.endTime,
+      room: raw.room,
+    }, id);
+    if (!DAYS_OF_WEEK.includes(slot.day)) throw new Error(`Invalid day "${slot.day}"`);
+    validateRoutine(slot);
+    slots.push({ slot, isNew });
+  }
+
+  return {
+    teacherId: tid,
+    upserts: slots.map((s) => s.slot),
+    newIds,
+    updateIds,
+    deleteIds: [...delSet],
   };
 }
 

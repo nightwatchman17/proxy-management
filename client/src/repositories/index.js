@@ -21,6 +21,7 @@ import {
   normalizeTeacher,
   normalizeRoutine,
   validateRoutine,
+  prepareTeacherRoutineWrite,
   isValidTimeInterval,
   assertUniqueEmpId,
   computeTeacherStats,
@@ -167,6 +168,43 @@ const routines = {
       draft.routines[idx] = slot;
     });
     return clone(updated);
+  },
+
+  /**
+   * Atomically apply updates/creates/deletions scoped to ONE teacher's routine.
+   * - Existing IDs in `upserts` must already belong to `teacherId` (IDs kept as-is).
+   * - New slots (`id` empty/null) receive fresh `r_*` IDs.
+   * - `deleteIds` must belong to `teacherId`.
+   * If anything fails validation, `updateState` throws before writeState -> nothing saved.
+   */
+  async applyTeacherChanges(payload = {}) {
+    let resultPlan = null;
+    updateState((draft) => {
+      resultPlan = prepareTeacherRoutineWrite({
+        teacherId: payload?.teacherId,
+        upserts: payload?.upserts || [],
+        deleteIds: payload?.deleteIds || [],
+        currentRoutines: draft.routines,
+        teachers: draft.teachers,
+        idFactory: () => uid('r'),
+      });
+      const delSet = new Set(resultPlan.deleteIds);
+      const upsertById = new Map(resultPlan.upserts.map((s) => [s.id, s]));
+      const next = draft.routines
+        .filter((r) => !delSet.has(r.id))
+        .map((r) => upsertById.get(r.id) || r);
+      for (const id of resultPlan.newIds) next.push(upsertById.get(id));
+      draft.routines = next;
+    });
+    const teacherRoutines = clone(readState().routines.filter((r) => r.teacherId === resultPlan.teacherId));
+    return {
+      ok: true,
+      teacherId: resultPlan.teacherId,
+      created: resultPlan.newIds.length,
+      updated: resultPlan.updateIds.length,
+      deleted: resultPlan.deleteIds.length,
+      teacherRoutines,
+    };
   },
 
   async remove(id) {

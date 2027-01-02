@@ -1,58 +1,39 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Pencil, Trash2, RefreshCw, X, AlertCircle } from 'lucide-react';
+import {
+  Search, Plus, RefreshCw, X, AlertCircle, CheckCircle2, ArrowUp, ArrowDown,
+} from 'lucide-react';
 import { repository as api } from '../repositories/index.js';
+import { groupRoutineBlocks } from '../services/domain.js';
 import timeMap from '../data/timeMap.json';
-import Modal from '../components/Modal.jsx';
-import Pagination from '../components/Pagination.jsx';
-import { SortTh, EmptyState } from '../components/common.jsx';
-import { sortByDir, WORK_DAYS } from '../utils/format.js';
+import { EmptyState } from '../components/common.jsx';
+import RoutineBlockCard from '../components/RoutineBlockCard.jsx';
+import RoutineEditorModal from '../components/RoutineEditorModal.jsx';
+import { VERSION_SCHOOL_NAMES, compareBlocksByEmpId } from '../utils/routineUi.js';
 
-const ALL_DAYS = [...WORK_DAYS, 'Friday', 'Saturday'];
-const DAY_ORDER = Object.fromEntries(ALL_DAYS.map((d, i) => [d, i]));
-
-const SHIFT_LABELS = {
-  U: 'General / Unshifted (U)',
-  M: 'Morning shift (M)',
-  D: 'Day shift (D)',
+const GRID_CLASSES = {
+  1: 'grid grid-cols-1 gap-4',
+  2: 'grid grid-cols-1 gap-4 lg:grid-cols-2',
+  3: 'grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3',
 };
-
-function inferShift(startTime, endTime) {
-  for (const sh of ['M', 'D', 'U']) {
-    for (const p of Object.keys(timeMap[sh])) {
-      if (timeMap[sh][p][0] === startTime && timeMap[sh][p][1] === endTime) return sh;
-    }
-  }
-  return 'U';
-}
-
-function inferPeriod(startTime, endTime) {
-  for (const sh of ['M', 'D', 'U']) {
-    for (const p of Object.keys(timeMap[sh])) {
-      if (timeMap[sh][p][0] === startTime && timeMap[sh][p][1] === endTime) return p;
-    }
-  }
-  return '1';
-}
 
 export default function Routines() {
   const [routines, setRoutines] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
+  const [versionTab, setVersionTab] = useState('ALL'); // 'ALL' | 'NDMSC' | 'JIDSC' | other
+  const [columns, setColumns] = useState(2);
+  const [matrixSort, setMatrixSort] = useState({ by: 'empId', dir: 'asc' });
   const [search, setSearch] = useState('');
-  const [dayFilter, setDayFilter] = useState('ALL');
-  const [versionFilter, setVersionFilter] = useState('ALL');
   const [teacherFilter, setTeacherFilter] = useState('ALL');
-  const [sort, setSort] = useState({ key: 'day', dir: 'asc' });
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(30);
-  const [modal, setModal] = useState(null);
+  const [editor, setEditor] = useState(null); // { key, init }
 
   const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
 
-  const load = async () => {
-    setLoading(true);
+  const load = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const [r, t] = await Promise.all([api.routines.list(), api.teachers.list()]);
@@ -61,151 +42,122 @@ export default function Routines() {
     } catch (e) {
       setError(e.message || 'Failed to load routines');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => { load(); }, []);
-  useEffect(() => { setPage(1); }, [search, dayFilter, versionFilter, teacherFilter]);
 
-  const filtered = useMemo(() => {
+  const sortedTeachers = useMemo(
+    () => [...teachers].sort((a, b) => {
+      const ea = String(a.empId || '');
+      const eb = String(b.empId || '');
+      if (ea && eb && ea !== eb) return Number(ea) - Number(eb) || ea.localeCompare(eb);
+      if (ea && !eb) return -1;
+      if (!ea && eb) return 1;
+      return a.name.localeCompare(b.name);
+    }),
+    [teachers]
+  );
+
+  const allBlocks = useMemo(
+    () => groupRoutineBlocks({ routines, teachers, timeMap }),
+    [routines, teachers, timeMap]
+  );
+
+  const versionTabs = useMemo(() => {
+    const counts = new Map();
+    for (const b of allBlocks) counts.set(b.version, (counts.get(b.version) || 0) + 1);
+    const keys = [...counts.keys()].sort((a, b) => {
+      const order = (v) => (v === 'NDMSC' ? 0 : v === 'JIDSC' ? 1 : 2);
+      return order(a) - order(b) || a.localeCompare(b);
+    });
+    return { keys, total: allBlocks.length, counts };
+  }, [allBlocks]);
+
+  const filteredBlocks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const base = routines.filter((r) => {
-      if (dayFilter !== 'ALL' && r.day !== dayFilter) return false;
-      if (versionFilter !== 'ALL' && r.version !== versionFilter) return false;
-      if (teacherFilter !== 'ALL' && r.teacherId !== teacherFilter) return false;
+    const base = allBlocks.filter((b) => {
+      if (versionTab !== 'ALL' && b.version !== versionTab) return false;
+      if (teacherFilter !== 'ALL' && b.teacherId !== teacherFilter) return false;
       if (q) {
-        const t = teacherMap.get(r.teacherId);
-        const hay = `${t?.name || ''} ${t?.empId || ''} ${r.teacherName || ''} ${r.className} ${r.section || ''} ${r.subject} ${r.periodLabel || ''} ${r.room || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const headHay = `${b.teacherName} ${b.empId || ''} ${b.subject || ''} ${b.subjects.join(' ')} ${b.version}`.toLowerCase();
+        const cellHit = b.slots.some((s) => `${s.className} ${s.section || ''} ${s.room || ''} ${s.subject}`.toLowerCase().includes(q));
+        if (!headHay.includes(q) && !cellHit) return false;
       }
       return true;
     });
-    const getters = {
-      day: (r) => DAY_ORDER[r.day] ?? 99,
-      startTime: (r) => r.startTime,
-      teacher: (r) => teacherMap.get(r.teacherId)?.name || r.teacherName || r.teacherId,
-      className: (r) => r.className,
-      subject: (r) => r.subject,
-      periodLabel: (r) => r.periodLabel || '',
-      version: (r) => r.version,
+
+    const cmp = (a, b) => {
+      if (matrixSort.by === 'name') {
+        return a.teacherName.localeCompare(b.teacherName) || compareBlocksByEmpId(a, b);
+      }
+      if (matrixSort.by === 'subject') {
+        return a.subject.localeCompare(b.subject) || compareBlocksByEmpId(a, b);
+      }
+      return compareBlocksByEmpId(a, b);
     };
-    const sorted = sortByDir(base, sort.key, sort.dir, getters[sort.key] || getters.day);
-    // Stable secondary sort for readability
-    if (sort.key === 'day' || sort.key === 'startTime') {
-      sorted.sort((a, b) => ((DAY_ORDER[a.day] ?? 99) - (DAY_ORDER[b.day] ?? 99)) || a.startTime.localeCompare(b.startTime) || a.className.localeCompare(b.className));
+    return [...base].sort((a, b) => (matrixSort.dir === 'desc' ? -cmp(a, b) : cmp(a, b)));
+  }, [allBlocks, versionTab, teacherFilter, search, matrixSort]);
+
+  const blocksByVersion = useMemo(() => {
+    const map = new Map();
+    for (const b of filteredBlocks) {
+      if (!map.has(b.version)) map.set(b.version, []);
+      map.get(b.version).push(b);
     }
-    return sorted;
-  }, [routines, search, dayFilter, versionFilter, teacherFilter, sort, teacherMap]);
+    return [...map.entries()].sort(([va], [vb]) => {
+      const order = (v) => (v === 'NDMSC' ? 0 : v === 'JIDSC' ? 1 : 2);
+      return order(va) - order(vb) || va.localeCompare(vb);
+    });
+  }, [filteredBlocks]);
 
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const selectedTeacherObj = teacherFilter !== 'ALL' ? teacherMap.get(teacherFilter) : null;
 
-  const onSort = (key) => {
-    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+  const openBlockEditor = (block, focusCell = null) => {
+    setEditor({
+      key: `edit_${block.key}_${Date.now()}`,
+      init: {
+        mode: 'edit',
+        teacherId: block.teacherId,
+        version: block.version,
+        shift: block.shift,
+        subject: block.subject,
+        originalSlots: block.slots,
+        focusCell,
+      },
+    });
   };
 
-  const openCreate = () => {
-    const firstTeacher = teachers.find((t) => t.active) || teachers[0];
-    const [st, et] = timeMap.U['1'];
-    setModal({
-      mode: 'create',
-      id: null,
-      error: '',
-      saving: false,
-      form: {
-        teacherId: firstTeacher?.id || '',
-        day: 'Sunday',
-        version: 'NDMSC',
+  const openCreateBlock = (prefill = {}) => {
+    const fallbackTeacher = sortedTeachers.find((t) => t.active) || sortedTeachers[0];
+    const tid = prefill.teacherId
+      || (teacherFilter !== 'ALL' ? teacherFilter : '')
+      || fallbackTeacher?.id
+      || '';
+    const t = teacherMap.get(tid) || fallbackTeacher;
+    const version = prefill.version
+      || (versionTab === 'NDMSC' || versionTab === 'JIDSC' ? versionTab : 'NDMSC');
+    const subject = prefill.subject || t?.subjects?.[0] || '';
+    setEditor({
+      key: `create_${tid}_${version}_${Date.now()}`,
+      init: {
+        mode: 'create',
+        teacherId: t?.id || tid,
+        version,
         shift: 'U',
-        period: '1',
-        className: '',
-        section: '',
-        subject: firstTeacher?.subjects?.[0] || '',
-        startTime: st,
-        endTime: et,
-        room: '',
+        subject,
+        originalSlots: [],
+        focusCell: null,
       },
     });
   };
 
-  const openEdit = (r) => {
-    setModal({
-      mode: 'edit',
-      id: r.id,
-      error: '',
-      saving: false,
-      form: {
-        teacherId: r.teacherId,
-        day: r.day,
-        version: r.version || 'NDMSC',
-        shift: inferShift(r.startTime, r.endTime),
-        period: inferPeriod(r.startTime, r.endTime),
-        className: r.className || '',
-        section: r.section || '',
-        subject: r.subject || '',
-        startTime: r.startTime,
-        endTime: r.endTime,
-        room: r.room || '',
-      },
-    });
+  const handleBlockSaved = async (result, meta) => {
+    setEditor(null);
+    setNotice(`Routine saved for ${meta.teacherName || 'teacher'}: ${result.created} added, ${result.updated} updated, ${result.deleted} removed. Future proxy plans will use the updated routine.`);
+    await load({ silent: true });
   };
-
-  const updateForm = (patch, { refillTimes = false, teacherChanged = false } = {}) => {
-    setModal((m) => {
-      if (!m) return m;
-      const form = { ...m.form, ...patch };
-      if (refillTimes) {
-        const pair = timeMap[form.shift]?.[form.period] || ['09:00', '09:40'];
-        form.startTime = pair[0];
-        form.endTime = pair[1];
-      }
-      if (teacherChanged) {
-        const t = teacherMap.get(form.teacherId);
-        if (t?.subjects?.length) form.subject = t.subjects[0];
-      }
-      return { ...m, form };
-    });
-  };
-
-  const saveSlot = async () => {
-    const { mode, id, form } = modal;
-    const payload = {
-      teacherId: form.teacherId,
-      day: form.day,
-      version: form.version.trim(),
-      className: form.className.trim(),
-      section: form.section.trim(),
-      subject: form.subject.trim(),
-      periodLabel: `Period ${form.period}`,
-      startTime: form.startTime,
-      endTime: form.endTime,
-      room: form.room.trim(),
-    };
-    setModal((m) => ({ ...m, saving: true, error: '' }));
-    try {
-      if (mode === 'create') await api.routines.create(payload);
-      else await api.routines.update(id, payload);
-      setModal(null);
-      await load();
-    } catch (e) {
-      setModal((m) => ({ ...m, saving: false, error: e.message || 'Could not save routine slot' }));
-    }
-  };
-
-  const removeSlot = async (r) => {
-    if (!window.confirm(`Delete routine slot ${r.day} Period ${r.periodLabel} class ${r.className} (${r.startTime}–${r.endTime})?`)) return;
-    try {
-      await api.routines.remove(r.id);
-      setRoutines((prev) => prev.filter((x) => x.id !== r.id));
-    } catch (e) {
-      setError(e.message);
-    }
-  };
-
-  const sortedTeachers = useMemo(
-    () => [...teachers].sort((a, b) => (a.active === b.active ? a.name.localeCompare(b.name) : a.active ? -1 : 1)),
-    [teachers]
-  );
 
   return (
     <div className="space-y-4">
@@ -216,178 +168,169 @@ export default function Routines() {
         </div>
       )}
 
+      {notice && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-600/70 bg-emerald-950/70 px-4 py-3 text-sm text-emerald-100">
+          <div className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" /><span>{notice}</span></div>
+          <button type="button" className="text-emerald-200 hover:text-white" onClick={() => setNotice('')} aria-label="Dismiss"><X className="h-4 w-4" /></button>
+        </div>
+      )}
+
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="section-title">Class routines ({routines.length} slots)</h2>
-            <p className="muted mt-0.5 text-xs">NDMSC & JIDSC schedules imported from the workbook. Period times follow the Morning (M), Day (D), and General (U) time maps.</p>
+            <h2 className="section-title">Class routines</h2>
+            <p className="muted mt-1 text-xs">
+              Weekly routines (Sunday – Thursday, periods 1–7). Click <strong>Edit routine</strong> or any cell to update a teacher’s schedule.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-secondary" onClick={load} disabled={loading}>
+            <button type="button" className="btn-secondary" onClick={() => load()} disabled={loading}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
-            <button type="button" className="btn-primary" onClick={openCreate} disabled={!teachers.length}>
-              <Plus className="h-4 w-4" /> Add slot
+            <button type="button" className="btn-primary" onClick={() => openCreateBlock()} disabled={!teachers.length}>
+              <Plus className="h-4 w-4" /> Add routine
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input className="input !pl-9" placeholder="Search teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {/* School tabs + column switch */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-600/60 px-5 pt-3">
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => setVersionTab('ALL')}
+              className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === 'ALL' ? 'border-blue-500 bg-[#253244] text-white' : 'border-transparent text-slate-300 hover:text-white'}`}
+            >
+              All schools <span className="ml-1 font-medium text-slate-400">({versionTabs.total})</span>
+            </button>
+            {versionTabs.keys.map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVersionTab(v)}
+                className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === v ? 'border-blue-500 bg-[#253244] text-white' : 'border-transparent text-slate-300 hover:text-white'}`}
+              >
+                {v}
+              </button>
+            ))}
           </div>
-          <select className="input" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}>
-            <option value="ALL">All days</option>
-            {ALL_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
-          <select className="input" value={versionFilter} onChange={(e) => setVersionFilter(e.target.value)}>
-            <option value="ALL">All versions (NDMSC & JIDSC)</option>
-            <option value="NDMSC">NDMSC</option>
-            <option value="JIDSC">JIDSC</option>
-          </select>
-          <select className="input" value={teacherFilter} onChange={(e) => setTeacherFilter(e.target.value)}>
-            <option value="ALL">All teachers</option>
-            {sortedTeachers.map((t) => <option key={t.id} value={t.id}>{t.empId ? `${t.empId} · ` : ''}{t.name}</option>)}
-          </select>
+
+          <div className="flex items-center gap-2 pb-2">
+            <span className="text-xs font-semibold text-slate-300">Columns</span>
+            <div className="inline-flex rounded-lg border border-slate-500/80 bg-[#1e293b] p-0.5">
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setColumns(n)}
+                  className={`h-7 w-8 rounded-md text-xs font-bold transition-colors ${columns === n ? 'bg-slate-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                  aria-pressed={columns === n}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <SortTh label="Teacher" sortKey="teacher" sort={sort} onSort={onSort} />
-                <SortTh label="Version" sortKey="version" sort={sort} onSort={onSort} />
-                <SortTh label="Day" sortKey="day" sort={sort} onSort={onSort} />
-                <SortTh label="Period" sortKey="periodLabel" sort={sort} onSort={onSort} />
-                <SortTh label="Class" sortKey="className" sort={sort} onSort={onSort} />
-                <SortTh label="Subject" sortKey="subject" sort={sort} onSort={onSort} />
-                <SortTh label="Time" sortKey="startTime" sort={sort} onSort={onSort} />
-                <th className="table-th">Room</th>
-                <th className="table-th text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.length === 0 ? (
-                <EmptyState colSpan={9} title={loading ? 'Loading routines…' : 'No routine slots found'} />
-              ) : paged.map((r) => {
-                const t = teacherMap.get(r.teacherId);
-                return (
-                  <tr key={r.id}>
-                    <td className="table-td">
-                      <div className="font-semibold text-slate-100">{t?.name || r.teacherName || r.teacherId}</div>
-                      {t?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {t.empId}</div>}
-                    </td>
-                    <td className="table-td">
-                      <span className={`badge ${r.version === 'NDMSC' ? 'bg-blue-950/60 text-blue-300 ring-1 ring-inset ring-blue-800/40' : 'bg-violet-950/60 text-violet-300 ring-1 ring-inset ring-violet-800/40'}`}>
-                        {r.version}
-                      </span>
-                    </td>
-                    <td className="table-td text-xs font-medium">{r.day}</td>
-                    <td className="table-td text-xs text-slate-300">{r.periodLabel || '—'}</td>
-                    <td className="table-td font-semibold text-slate-100">{r.className}{r.section ? ` · ${r.section}` : ''}</td>
-                    <td className="table-td text-xs">{r.subject}</td>
-                    <td className="table-td font-mono text-xs text-slate-200">{r.startTime}–{r.endTime}</td>
-                    <td className="table-td text-xs text-slate-300">{r.room || '—'}</td>
-                    <td className="table-td">
-                      <div className="flex items-center justify-end gap-1">
-                        <button type="button" className="icon-btn" title="Edit slot" onClick={() => openEdit(r)}><Pencil className="h-3.5 w-3.5" /></button>
-                        <button type="button" className="icon-btn hover:!text-red-300" title="Delete slot" onClick={() => removeSlot(r)}><Trash2 className="h-3.5 w-3.5" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        {/* Filters */}
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-600/60 px-5 py-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative lg:col-span-4">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input className="input !pl-9" placeholder="Search teacher, Emp ID, subject, class…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <select className="input lg:col-span-4" value={teacherFilter} onChange={(e) => setTeacherFilter(e.target.value)} aria-label="Filter by teacher">
+            <option value="ALL">All teachers</option>
+            {sortedTeachers.map((t) => <option key={t.id} value={t.id}>{t.empId ? `${t.empId} · ` : ''}{t.name}{!t.active ? ' (inactive)' : ''}</option>)}
+          </select>
+          <div className="flex gap-2 lg:col-span-4">
+            <select
+              className="input"
+              value={matrixSort.by}
+              onChange={(e) => setMatrixSort((s) => ({ ...s, by: e.target.value }))}
+              aria-label="Sort routines by"
+            >
+              <option value="empId">Sort by Emp ID</option>
+              <option value="name">Sort by Teacher name</option>
+              <option value="subject">Sort by Subject</option>
+            </select>
+            <button
+              type="button"
+              className="btn-secondary !px-3"
+              onClick={() => setMatrixSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))}
+              title={matrixSort.dir === 'asc' ? 'Ascending — click for descending' : 'Descending — click for ascending'}
+              aria-label="Toggle sort direction"
+            >
+              {matrixSort.dir === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
-        <Pagination page={page} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} pageSizeOptions={[30, 60, 120, 250]} />
+
+        {/* Excel sheet layout */}
+        <div className="space-y-8 p-5">
+          {loading ? (
+            <div className="py-14 text-center text-sm font-medium text-slate-300">Loading routines…</div>
+          ) : filteredBlocks.length === 0 ? (
+            <div className="rounded-lg border border-slate-600/60 bg-[#253244]">
+              <EmptyState
+                title={selectedTeacherObj ? `No routine found for ${selectedTeacherObj.name} in this view` : 'No routines found'}
+                description={selectedTeacherObj
+                  ? 'You can create a weekly routine for this teacher now.'
+                  : 'Try adjusting your search or school tab.'}
+                action={selectedTeacherObj ? (
+                  <button type="button" className="btn-primary" onClick={() => openCreateBlock({ teacherId: selectedTeacherObj.id })}>
+                    <Plus className="h-4 w-4" /> Add routine for {selectedTeacherObj.name}
+                  </button>
+                ) : null}
+              />
+            </div>
+          ) : (
+            blocksByVersion.map(([version, blocks]) => {
+              const slotTotal = blocks.reduce((sum, b) => sum + b.count, 0);
+              const teacherCount = new Set(blocks.map((b) => b.teacherId)).size;
+              const schoolName = VERSION_SCHOOL_NAMES[version] || `${version} Routine`;
+              return (
+                <section key={version} className="space-y-4" aria-label={`${schoolName} routine sheet`}>
+                  <div className="overflow-hidden rounded-lg border border-slate-400/80 bg-[#1b2536] shadow-sm">
+                    <div className="border-b border-slate-600/70 bg-[#2b3950] px-4 py-3 text-center">
+                      <h3 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">{schoolName}</h3>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-300">
+                      <span>{version} · Sunday – Thursday · Periods 1 – 7</span>
+                      <span className="font-semibold text-slate-200">{teacherCount} teacher{teacherCount === 1 ? '' : 's'} · {slotTotal} class{slotTotal === 1 ? '' : 'es'}</span>
+                    </div>
+                  </div>
+
+                  <div className={GRID_CLASSES[columns] || GRID_CLASSES[2]}>
+                    {blocks.map((b) => (
+                      <RoutineBlockCard
+                        key={b.key}
+                        block={b}
+                        highlightQuery={search}
+                        onEdit={(blk) => openBlockEditor(blk)}
+                        onCellClick={(blk, day, period) => openBlockEditor(blk, { day, period })}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })
+          )}
+        </div>
       </div>
 
-      <Modal
-        open={Boolean(modal)}
-        onClose={() => setModal(null)}
-        title={modal?.mode === 'create' ? 'Add routine slot' : 'Edit routine slot'}
-        subtitle="Selecting a shift and period fills its bell times automatically — you can still adjust times manually."
-        footer={modal && (
-          <>
-            <button type="button" className="btn-secondary" onClick={() => setModal(null)} disabled={modal.saving}>Cancel</button>
-            <button type="button" className="btn-primary" onClick={saveSlot} disabled={modal.saving}>{modal.saving ? 'Saving…' : 'Save slot'}</button>
-          </>
-        )}
-      >
-        {modal && (
-          <div className="space-y-4">
-            {modal.error && <div className="alert-error">{modal.error}</div>}
-            <div>
-              <label className="label">Teacher *</label>
-              <select className="input" value={modal.form.teacherId} onChange={(e) => updateForm({ teacherId: e.target.value }, { teacherChanged: true })}>
-                {sortedTeachers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.empId ? `${t.empId} · ` : ''}{t.name}{!t.active ? ' (inactive)' : ''}</option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div>
-                <label className="label">Day *</label>
-                <select className="input" value={modal.form.day} onChange={(e) => updateForm({ day: e.target.value })}>
-                  {ALL_DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="label">Version *</label>
-                <select className="input" value={modal.form.version} onChange={(e) => updateForm({ version: e.target.value })}>
-                  <option value="NDMSC">NDMSC</option>
-                  <option value="JIDSC">JIDSC</option>
-                </select>
-              </div>
-              <div>
-                <label className="label">Shift</label>
-                <select className="input" value={modal.form.shift} onChange={(e) => updateForm({ shift: e.target.value }, { refillTimes: true })}>
-                  {Object.entries(SHIFT_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="label">Period</label>
-                <select className="input" value={modal.form.period} onChange={(e) => updateForm({ period: e.target.value }, { refillTimes: true })}>
-                  {[1, 2, 3, 4, 5, 6, 7].map((p) => <option key={p} value={String(p)}>Period {p}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="label">Start time *</label>
-                <input type="time" className="input" value={modal.form.startTime} onChange={(e) => updateForm({ startTime: e.target.value })} />
-              </div>
-              <div>
-                <label className="label">End time *</label>
-                <input type="time" className="input" value={modal.form.endTime} onChange={(e) => updateForm({ endTime: e.target.value })} />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="label">Class *</label>
-                <input className="input" placeholder="e.g. 7A, 10B, 3AB" value={modal.form.className} onChange={(e) => updateForm({ className: e.target.value })} />
-              </div>
-              <div>
-                <label className="label">Section (optional)</label>
-                <input className="input" value={modal.form.section} onChange={(e) => updateForm({ section: e.target.value })} />
-              </div>
-              <div>
-                <label className="label">Subject *</label>
-                <input className="input" list="routine-subjects" value={modal.form.subject} onChange={(e) => updateForm({ subject: e.target.value })} />
-                <datalist id="routine-subjects">
-                  {[...new Set(teachers.flatMap((t) => t.subjects || []))].sort().map((s) => <option key={s} value={s} />)}
-                </datalist>
-              </div>
-            </div>
-            <div>
-              <label className="label">Room (optional)</label>
-              <input className="input" value={modal.form.room} onChange={(e) => updateForm({ room: e.target.value })} />
-            </div>
-          </div>
-        )}
-      </Modal>
+      {editor && (
+        <RoutineEditorModal
+          key={editor.key}
+          init={editor.init}
+          teachers={sortedTeachers}
+          routines={routines}
+          allBlocks={allBlocks}
+          onClose={() => setEditor(null)}
+          onSaved={handleBlockSaved}
+          onSwitchToBlock={(blk) => openBlockEditor(blk)}
+        />
+      )}
     </div>
   );
 }

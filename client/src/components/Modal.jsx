@@ -6,6 +6,7 @@ const SIZES = {
   md: 'max-w-xl',
   lg: 'max-w-3xl',
   xl: 'max-w-5xl',
+  '2xl': 'max-w-6xl',
 };
 
 export default function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }) {

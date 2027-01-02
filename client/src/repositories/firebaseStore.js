@@ -26,6 +26,7 @@ import {
   normalizeTeacher,
   normalizeRoutine,
   validateRoutine,
+  prepareTeacherRoutineWrite,
   isValidTimeInterval,
   assertUniqueEmpId,
   isSeedOwnedTeacher,
@@ -394,6 +395,49 @@ const routines = {
     await setDoc(doc(db, COLLECTIONS.routines, id), cleanDoc(slot), { merge: true });
     return clone(slot);
   },
+  /**
+   * Atomically apply updates/creates/deletions scoped to ONE teacher's routine.
+   * Validates ownership of every update/delete ID before committing a single batch
+   * (chunks only if batch ever exceeds 400 ops, which never happens for one teacher).
+   */
+  async applyTeacherChanges(payload = {}) {
+    await ensureSeeded();
+    const [teacherList, allRoutines] = await Promise.all([
+      fetchCollection('teachers'),
+      fetchCollection('routines'),
+    ]);
+    const plan = prepareTeacherRoutineWrite({
+      teacherId: payload?.teacherId,
+      upserts: payload?.upserts || [],
+      deleteIds: payload?.deleteIds || [],
+      currentRoutines: allRoutines,
+      teachers: teacherList,
+      idFactory: () => uid('r'),
+    });
+    const ops = [
+      ...plan.upserts.map((s) => (batch) => batch.set(doc(db, COLLECTIONS.routines, s.id), cleanDoc(s))),
+      ...plan.deleteIds.map((id) => (batch) => batch.delete(doc(db, COLLECTIONS.routines, id))),
+    ];
+    if (ops.length <= 400) {
+      if (ops.length) {
+        const batch = writeBatch(db);
+        for (const op of ops) op(batch);
+        await batch.commit();
+      }
+    } else {
+      await commitOps(ops);
+    }
+    const teacherRoutines = await routines.list({ teacherId: plan.teacherId });
+    return {
+      ok: true,
+      teacherId: plan.teacherId,
+      created: plan.newIds.length,
+      updated: plan.updateIds.length,
+      deleted: plan.deleteIds.length,
+      teacherRoutines,
+    };
+  },
+
   async remove(id) {
     await ensureSeeded();
     const batch = writeBatch(db);

@@ -8,11 +8,11 @@ import { formatDateLabel, DAY_FROM_DATE } from '../utils/format.js';
 
 function SummaryCard({ icon: Icon, label, value, hint, tone = 'slate', onClick }) {
   const tones = {
-    blue: 'bg-blue-500/10 text-blue-300 ring-blue-500/20',
-    emerald: 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/20',
-    rose: 'bg-rose-500/10 text-rose-300 ring-rose-500/20',
-    amber: 'bg-amber-500/10 text-amber-300 ring-amber-500/20',
-    slate: 'bg-slate-800 text-slate-300 ring-slate-700/60',
+    blue: 'bg-blue-50 text-blue-700 ring-blue-100',
+    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    rose: 'bg-rose-50 text-rose-700 ring-rose-200',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-200',
+    slate: 'bg-slate-100 text-slate-600 ring-slate-200',
   };
   const iconTone = tones[tone] || tones.slate;
   const Tag = onClick ? 'button' : 'div';
@@ -20,13 +20,13 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'slate', onClick }
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`card p-5 text-left ${onClick ? 'transition-colors hover:border-slate-400 hover:bg-[#34435b]' : ''}`}
+      className={`card p-5 text-left ${onClick ? 'transition-colors hover:border-blue-300 hover:bg-blue-50/70' : ''}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-200">{label}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-white">{value}</p>
-          {hint ? <p className="mt-1.5 text-xs text-slate-300">{hint}</p> : null}
+          <p className="text-sm font-medium text-slate-700">{label}</p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+          {hint ? <p className="mt-1.5 text-xs text-slate-600">{hint}</p> : null}
         </div>
         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${iconTone}`}>
           <Icon className="h-5 w-5" />
@@ -38,24 +38,24 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'slate', onClick }
 
 function ActionRow({ icon: Icon, title, description, onClick, tone = 'blue' }) {
   const toneClass = tone === 'rose'
-    ? 'bg-rose-500/10 text-rose-300 ring-rose-500/20'
+    ? 'bg-rose-50 text-rose-700 ring-rose-200'
     : tone === 'emerald'
-      ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/20'
-      : 'bg-blue-500/10 text-blue-300 ring-blue-500/20';
+      ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+      : 'bg-blue-50 text-blue-700 ring-blue-100';
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg border border-slate-600/70 bg-[#253244] px-4 py-3.5 text-left transition-colors hover:border-slate-400 hover:bg-[#2b3950]"
+      className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5 text-left transition-colors hover:border-blue-300 hover:bg-slate-100"
     >
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${toneClass}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-white">{title}</p>
-        <p className="mt-0.5 text-xs text-slate-300">{description}</p>
+        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <p className="mt-0.5 text-xs text-slate-600">{description}</p>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
     </button>
   );
 }
@@ -92,20 +92,20 @@ export default function Dashboard({ date, onNavigate }) {
 
   return (
     <div className="space-y-5">
-      <div className="card p-5 sm:p-6">
+      <div className="card border-[#d6c3a7] bg-gradient-to-br from-[#f8f1e5] via-[#f3e9d8] to-[#ebdec7] p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white">
               <CalendarDays className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-300">Today overview</p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Today overview</p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                 {day}
-                <span className="text-slate-400"> · </span>
-                <span className="text-slate-100">{formatDateLabel(date)}</span>
+                <span className="text-slate-500"> · </span>
+                <span className="text-slate-800">{formatDateLabel(date)}</span>
               </h2>
-              <p className="mt-2 max-w-2xl text-sm text-slate-300">{summaryLine}</p>
+              <p className="mt-2 max-w-2xl text-sm text-slate-600">{summaryLine}</p>
             </div>
           </div>
 
@@ -164,41 +164,41 @@ export default function Dashboard({ date, onNavigate }) {
           <div className="card-header">
             <div>
               <h3 className="section-title">Today's absences</h3>
-              <p className="mt-1 text-xs text-slate-300">A quick view of who is absent on the selected date.</p>
+              <p className="mt-1 text-xs text-slate-600">A quick view of who is absent on the selected date.</p>
             </div>
-            <span className="badge bg-rose-500/10 text-rose-300 ring-1 ring-inset ring-rose-500/20">
+            <span className="badge bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200">
               {data?.absentTeachers ?? 0}
             </span>
           </div>
 
           {(data?.absentList || []).length === 0 ? (
             <div className="px-5 py-10 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-700/60 text-slate-300">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-600">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
-              <p className="mt-3 text-sm font-medium text-slate-200">No absences marked</p>
-              <p className="mt-1 text-xs text-slate-300">When teachers are marked absent, they will appear here.</p>
+              <p className="mt-3 text-sm font-medium text-slate-700">No absences marked</p>
+              <p className="mt-1 text-xs text-slate-600">When teachers are marked absent, they will appear here.</p>
               <button type="button" className="btn-secondary mt-4" onClick={() => onNavigate?.('absences')}>
                 <UserX className="h-4 w-4" /> Mark absences
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-700/50">
+            <div className="divide-y divide-slate-200/80">
               {absentList.map((a) => (
                 <div key={a.id || a.teacherId} className="flex items-start justify-between gap-3 px-5 py-3.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-slate-100">{a.teacherName}</p>
-                      {a.empId ? <span className="font-mono text-xs text-slate-300">{a.empId}</span> : null}
+                      <p className="truncate text-sm font-semibold text-slate-800">{a.teacherName}</p>
+                      {a.empId ? <span className="font-mono text-xs text-slate-600">{a.empId}</span> : null}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-300">{a.reason || 'No reason added'}</p>
+                    <p className="mt-0.5 text-xs text-slate-600">{a.reason || 'No reason added'}</p>
                   </div>
-                  <span className="badge bg-slate-700/70 text-slate-200 ring-1 ring-inset ring-slate-600/60">Absent</span>
+                  <span className="badge bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200">Absent</span>
                 </div>
               ))}
               {hasMoreAbsences && (
                 <div className="px-5 py-3">
-                  <button type="button" className="text-sm font-medium text-blue-300 hover:text-blue-200" onClick={() => onNavigate?.('absences')}>
+                  <button type="button" className="text-sm font-medium text-blue-700 hover:text-blue-800" onClick={() => onNavigate?.('absences')}>
                     View all absences →
                   </button>
                 </div>
@@ -210,7 +210,7 @@ export default function Dashboard({ date, onNavigate }) {
         <div className="card p-5 xl:col-span-2">
           <div>
             <h3 className="section-title">Quick actions</h3>
-            <p className="mt-1 text-xs text-slate-300">Go straight to the task you need.</p>
+            <p className="mt-1 text-xs text-slate-600">Go straight to the task you need.</p>
           </div>
 
           <div className="mt-4 space-y-3">
@@ -237,8 +237,8 @@ export default function Dashboard({ date, onNavigate }) {
             />
           </div>
 
-          <div className="mt-5 rounded-lg border border-slate-600/60 bg-[#253244] p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">Status</p>
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Status</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               <span className="pill">Approved: {data?.byStatus?.APPROVED ?? 0}</span>
               <span className="pill">Assigned: {data?.byStatus?.ASSIGNED ?? 0}</span>

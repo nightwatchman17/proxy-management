@@ -288,7 +288,7 @@ export default function Summary({ date }) {
       {error && (
         <div className="alert-error justify-between">
           <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>
-          <button type="button" className="text-red-200 hover:text-white" onClick={() => setError('')} aria-label="Dismiss error"><X className="h-4 w-4" /></button>
+          <button type="button" className="text-red-700 hover:text-slate-900" onClick={() => setError('')} aria-label="Dismiss error"><X className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -297,7 +297,7 @@ export default function Summary({ date }) {
           <div>
             <h2 className="section-title">Summary</h2>
             <p className="muted mt-1 text-sm">
-              Per-teacher proxy and absence totals for <span className="font-semibold text-white">{rangeText}</span> (inclusive).
+              Per-teacher proxy and absence totals for <span className="font-semibold text-slate-900">{rangeText}</span> (inclusive).
               Default covers 1 January to the selected working date.
             </p>
           </div>
@@ -318,7 +318,7 @@ export default function Summary({ date }) {
             <div className="lg:col-span-5">
               <label htmlFor="summary-search" className="label">Search teachers</label>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
                 <input
                   id="summary-search"
                   type="text"
@@ -332,7 +332,7 @@ export default function Summary({ date }) {
                     type="button"
                     onClick={() => setSearch('')}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-300 hover:bg-slate-700 hover:text-white"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -344,13 +344,13 @@ export default function Summary({ date }) {
             <div className="lg:col-span-7">
               <span className="label">Date range filter</span>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg border border-slate-500 bg-[#1e293b] p-1">
+                <div className="inline-flex rounded-lg border border-slate-300 bg-[#efe6d8] p-1">
                   <button
                     type="button"
                     onClick={() => setMode('ytd')}
                     aria-pressed={mode === 'ytd'}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                      mode === 'ytd' ? 'bg-blue-700 text-white shadow-sm' : 'text-slate-200 hover:bg-slate-700'
+                      mode === 'ytd' ? 'bg-blue-700 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     1 Jan – selected date
@@ -360,7 +360,7 @@ export default function Summary({ date }) {
                     onClick={() => setMode('month')}
                     aria-pressed={mode === 'month'}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                      mode === 'month' ? 'bg-blue-700 text-white shadow-sm' : 'text-slate-200 hover:bg-slate-700'
+                      mode === 'month' ? 'bg-blue-700 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     By month
@@ -399,16 +399,16 @@ export default function Summary({ date }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-600/60 bg-[#253244] px-4 py-3 text-sm text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <div className="flex flex-wrap items-center gap-2">
-              <CalendarRange className="h-4 w-4 text-blue-300" />
+              <CalendarRange className="h-4 w-4 text-blue-700" />
               <span>
-                Counting records from <span className="font-semibold text-white">{formatDateLabel(range.fromDate)}</span> to{' '}
-                <span className="font-semibold text-white">{formatDateLabel(range.toDate)}</span> inclusive
+                Counting records from <span className="font-semibold text-slate-900">{formatDateLabel(range.fromDate)}</span> to{' '}
+                <span className="font-semibold text-slate-900">{formatDateLabel(range.toDate)}</span> inclusive
               </span>
               <span className="pill">{mode === 'month' ? monthYearText : 'Jan 1 to selected date'}</span>
             </div>
-            <span className="text-xs text-slate-300">Only active (non-cancelled) proxy assignments are counted.</span>
+            <span className="text-xs text-slate-600">Only active (non-cancelled) proxy assignments are counted.</span>
           </div>
         </div>
       </div>
@@ -452,13 +452,13 @@ export default function Summary({ date }) {
       </div>
 
       <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-600/60 px-5 py-3.5">
-          <p className="text-sm text-slate-200">
-            Showing <span className="font-semibold text-white">{filtered.length}</span> of{' '}
-            <span className="font-semibold text-white">{rows.length}</span> teachers
-            {search.trim() ? <> · matching <span className="font-semibold text-white">“{search.trim()}”</span></> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+          <p className="text-sm text-slate-700">
+            Showing <span className="font-semibold text-slate-900">{filtered.length}</span> of{' '}
+            <span className="font-semibold text-slate-900">{rows.length}</span> teachers
+            {search.trim() ? <> · matching <span className="font-semibold text-slate-900">“{search.trim()}”</span></> : null}
           </p>
-          <span className="text-xs text-slate-300">Period: {rangeText}</span>
+          <span className="text-xs text-slate-600">Period: {rangeText}</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -477,7 +477,7 @@ export default function Summary({ date }) {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-300">
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-600">
                     {loading ? (
                       'Loading summary…'
                     ) : search.trim() ? (
@@ -494,25 +494,25 @@ export default function Summary({ date }) {
                 const active = r.active !== false;
                 return (
                   <tr key={r.id} className={active ? '' : 'opacity-75'}>
-                    <td className="table-td font-mono text-sm font-semibold text-slate-100">
-                      {r.empId || <span className="font-sans font-normal text-slate-400">—</span>}
+                    <td className="table-td font-mono text-sm font-semibold text-slate-800">
+                      {r.empId || <span className="font-sans font-normal text-slate-500">—</span>}
                     </td>
                     <td className="table-td">
-                      <span className="font-semibold text-white">{r.name}</span>
-                      {!active && <span className="badge ml-2 bg-slate-700 text-slate-200">Inactive</span>}
+                      <span className="font-semibold text-slate-900">{r.name}</span>
+                      {!active && <span className="badge ml-2 bg-slate-100 text-slate-700">Inactive</span>}
                     </td>
-                    <td className="table-td text-slate-200">{r.position || '—'}</td>
+                    <td className="table-td text-slate-700">{r.position || '—'}</td>
                     <td className="table-td text-center">
-                      <span className={`text-base font-bold tabular-nums ${r.proxyTotal > 0 ? 'text-white' : 'text-slate-400'}`}>{r.proxyTotal}</span>
-                    </td>
-                    <td className="table-td text-center">
-                      <span className={`tabular-nums ${r.earlyLeave ? 'font-semibold text-amber-300' : 'text-slate-400'}`}>{r.earlyLeave || '—'}</span>
+                      <span className={`text-base font-bold tabular-nums ${r.proxyTotal > 0 ? 'text-slate-900' : 'text-slate-500'}`}>{r.proxyTotal}</span>
                     </td>
                     <td className="table-td text-center">
-                      <span className={`tabular-nums ${r.lateComing ? 'font-semibold text-sky-300' : 'text-slate-400'}`}>{r.lateComing || '—'}</span>
+                      <span className={`tabular-nums ${r.earlyLeave ? 'font-semibold text-amber-800' : 'text-slate-500'}`}>{r.earlyLeave || '—'}</span>
                     </td>
                     <td className="table-td text-center">
-                      <span className={`tabular-nums ${r.absentCount ? 'font-semibold text-rose-300' : 'text-slate-400'}`}>{r.absentCount || '—'}</span>
+                      <span className={`tabular-nums ${r.lateComing ? 'font-semibold text-sky-700' : 'text-slate-500'}`}>{r.lateComing || '—'}</span>
+                    </td>
+                    <td className="table-td text-center">
+                      <span className={`tabular-nums ${r.absentCount ? 'font-semibold text-rose-700' : 'text-slate-500'}`}>{r.absentCount || '—'}</span>
                     </td>
                   </tr>
                 );
@@ -521,12 +521,12 @@ export default function Summary({ date }) {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-600/60 px-5 py-3 text-xs text-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3 text-xs text-slate-700">
           <span>
-            Sorted by <span className="font-semibold text-white">{SORT_LABELS[sort.key] || sort.key}</span> ({sort.dir === 'asc' ? 'ascending' : 'descending'})
+            Sorted by <span className="font-semibold text-slate-900">{SORT_LABELS[sort.key] || sort.key}</span> ({sort.dir === 'asc' ? 'ascending' : 'descending'})
             {' '}· Click a column header to change sorting
           </span>
-          <span className="text-slate-300">Range totals ({rangeText})</span>
+          <span className="text-slate-600">Range totals ({rangeText})</span>
         </div>
       </div>
     </div>

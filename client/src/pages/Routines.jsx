@@ -164,14 +164,14 @@ export default function Routines() {
       {error && (
         <div className="alert-error justify-between">
           <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>
-          <button type="button" className="text-red-300 hover:text-white" onClick={() => setError('')}><X className="h-4 w-4" /></button>
+          <button type="button" className="text-red-700 hover:text-slate-900" onClick={() => setError('')}><X className="h-4 w-4" /></button>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-600/70 bg-emerald-950/70 px-4 py-3 text-sm text-emerald-100">
-          <div className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" /><span>{notice}</span></div>
-          <button type="button" className="text-emerald-200 hover:text-white" onClick={() => setNotice('')} aria-label="Dismiss"><X className="h-4 w-4" /></button>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <div className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" /><span>{notice}</span></div>
+          <button type="button" className="text-emerald-800 hover:text-slate-900" onClick={() => setNotice('')} aria-label="Dismiss"><X className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -194,21 +194,21 @@ export default function Routines() {
         </div>
 
         {/* School tabs + column switch */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-600/60 px-5 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 pt-3">
           <div className="flex flex-wrap gap-1">
             <button
               type="button"
               onClick={() => setVersionTab('ALL')}
-              className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === 'ALL' ? 'border-blue-500 bg-[#253244] text-white' : 'border-transparent text-slate-300 hover:text-white'}`}
+              className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === 'ALL' ? 'border-blue-500 bg-slate-50 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
             >
-              All schools <span className="ml-1 font-medium text-slate-400">({versionTabs.total})</span>
+              All schools <span className="ml-1 font-medium text-slate-500">({versionTabs.total})</span>
             </button>
             {versionTabs.keys.map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setVersionTab(v)}
-                className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === v ? 'border-blue-500 bg-[#253244] text-white' : 'border-transparent text-slate-300 hover:text-white'}`}
+                className={`rounded-t-lg border-b-2 px-4 py-2.5 text-xs font-bold transition-colors ${versionTab === v ? 'border-blue-500 bg-slate-50 text-slate-900' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
               >
                 {v}
               </button>
@@ -216,14 +216,14 @@ export default function Routines() {
           </div>
 
           <div className="flex items-center gap-2 pb-2">
-            <span className="text-xs font-semibold text-slate-300">Columns</span>
-            <div className="inline-flex rounded-lg border border-slate-500/80 bg-[#1e293b] p-0.5">
+            <span className="text-xs font-semibold text-slate-600">Columns</span>
+            <div className="inline-flex rounded-lg border border-slate-300 bg-[#efe6d8] p-0.5">
               {[1, 2, 3].map((n) => (
                 <button
                   key={n}
                   type="button"
                   onClick={() => setColumns(n)}
-                  className={`h-7 w-8 rounded-md text-xs font-bold transition-colors ${columns === n ? 'bg-slate-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                  className={`h-7 w-8 rounded-md text-xs font-bold transition-colors ${columns === n ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
                   aria-pressed={columns === n}
                 >
                   {n}
@@ -234,9 +234,9 @@ export default function Routines() {
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-600/60 px-5 py-4 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 px-5 py-4 sm:grid-cols-2 lg:grid-cols-12">
           <div className="relative lg:col-span-4">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input className="input !pl-9" placeholder="Search teacher, Emp ID, subject, class…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select className="input lg:col-span-4" value={teacherFilter} onChange={(e) => setTeacherFilter(e.target.value)} aria-label="Filter by teacher">
@@ -269,9 +269,9 @@ export default function Routines() {
         {/* Excel sheet layout */}
         <div className="space-y-8 p-5">
           {loading ? (
-            <div className="py-14 text-center text-sm font-medium text-slate-300">Loading routines…</div>
+            <div className="py-14 text-center text-sm font-medium text-slate-600">Loading routines…</div>
           ) : filteredBlocks.length === 0 ? (
-            <div className="rounded-lg border border-slate-600/60 bg-[#253244]">
+            <div className="rounded-lg border border-slate-200 bg-slate-50">
               <EmptyState
                 title={selectedTeacherObj ? `No routine found for ${selectedTeacherObj.name} in this view` : 'No routines found'}
                 description={selectedTeacherObj
@@ -291,13 +291,13 @@ export default function Routines() {
               const schoolName = VERSION_SCHOOL_NAMES[version] || `${version} Routine`;
               return (
                 <section key={version} className="space-y-4" aria-label={`${schoolName} routine sheet`}>
-                  <div className="overflow-hidden rounded-lg border border-slate-400/80 bg-[#1b2536] shadow-sm">
-                    <div className="border-b border-slate-600/70 bg-[#2b3950] px-4 py-3 text-center">
-                      <h3 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">{schoolName}</h3>
+                  <div className="overflow-hidden rounded-lg border border-slate-300 bg-slate-50 shadow-sm">
+                    <div className="border-b border-slate-200 bg-slate-100 px-4 py-3 text-center">
+                      <h3 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">{schoolName}</h3>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-slate-600">
                       <span>{version} · Sunday – Thursday · Periods 1 – 7</span>
-                      <span className="font-semibold text-slate-200">{teacherCount} teacher{teacherCount === 1 ? '' : 's'} · {slotTotal} class{slotTotal === 1 ? '' : 'es'}</span>
+                      <span className="font-semibold text-slate-700">{teacherCount} teacher{teacherCount === 1 ? '' : 's'} · {slotTotal} class{slotTotal === 1 ? '' : 'es'}</span>
                     </div>
                   </div>
 

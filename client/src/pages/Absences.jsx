@@ -8,9 +8,9 @@ import { formatDateLabel, formatErrorList, DAY_FROM_DATE } from '../utils/format
 import { ABSENCE_TYPES, normalizeAbsenceType } from '../services/domain.js';
 
 const TYPE_META = {
-  'Absent': { Icon: UserX, className: 'border-rose-800/50 bg-rose-950/30 text-rose-300', active: 'border-rose-500 bg-rose-600 text-white ring-rose-400' },
-  'Early Leave': { Icon: CalendarClock, className: 'border-amber-800/50 bg-amber-950/30 text-amber-300', active: 'border-amber-500 bg-amber-600 text-white ring-amber-400' },
-  'Late Coming': { Icon: Clock3, className: 'border-sky-800/50 bg-sky-950/30 text-sky-300', active: 'border-sky-500 bg-sky-600 text-white ring-sky-400' },
+  'Absent': { Icon: UserX, className: 'border-rose-200 bg-rose-50 text-rose-700', active: 'border-rose-500 bg-rose-700 text-white ring-rose-300' },
+  'Early Leave': { Icon: CalendarClock, className: 'border-amber-200 bg-amber-50 text-amber-700', active: 'border-amber-600 bg-amber-700 text-white ring-amber-300' },
+  'Late Coming': { Icon: Clock3, className: 'border-sky-200 bg-sky-50 text-sky-700', active: 'border-sky-500 bg-sky-700 text-white ring-sky-300' },
 };
 
 export default function Absences({ date, onDone, onPlanGenerated }) {
@@ -202,18 +202,18 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
   return (
     <div>
       {/* TOP STICKY SAVE BAR */}
-      <div className="sticky top-16 z-20 -mx-4 -mt-5 mb-5 border-b border-slate-600/70 bg-[#1e293b] shadow-lg sm:-mx-6 sm:-mt-6">
+      <div className="sticky top-16 z-20 -mx-4 -mt-5 mb-5 border-b border-[#d6c3a7] bg-[#fbf6ee] shadow-[0_10px_24px_-14px_rgba(59,38,20,0.28)] sm:-mx-6 sm:-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 ring-1 ring-inset ring-rose-500/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
               <UserX className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-100">Mark absences</h2>
-                <span className="badge bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-700/40">{types.size} selected</span>
+                <h2 className="text-base font-semibold text-slate-800">Mark absences</h2>
+                <span className="badge bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200">{types.size} selected</span>
               </div>
-              <p className="text-xs text-slate-300">{day} · {formatDateLabel(date)}{loading ? ' · loading saved absences…' : ''}</p>
+              <p className="text-xs text-slate-600">{day} · {formatDateLabel(date)}{loading ? ' · loading saved absences…' : ''}</p>
             </div>
           </div>
 
@@ -240,9 +240,9 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-2.5 sm:px-6">
           <div className="relative min-w-[180px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               className="input !py-1.5 !pl-8 text-xs"
               placeholder="Search name, Emp ID, subject…"
@@ -264,8 +264,8 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
           <button type="button" className="btn-secondary !px-2.5 !py-1.5 text-xs" onClick={() => setTypes(new Map())} disabled={!types.size}>
             <Square className="h-3.5 w-3.5" /> Clear all
           </button>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
-            <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-600" />
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+            <input type="checkbox" checked={onlySelected} onChange={(e) => setOnlySelected(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-200" />
             Selected only
           </label>
           <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
@@ -277,7 +277,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
               title={reasonDirty ? 'This reason will overwrite reasons of all selected absences on Save.' : 'Leave unchanged to preserve each teacher’s saved reason. Type to apply a shared reason.'}
             />
             {reasonDirty && (
-              <button type="button" className="badge bg-amber-950/60 text-amber-300 ring-1 ring-inset ring-amber-700/40" title="Applies to all selected teachers on Save">applies to all</button>
+              <button type="button" className="badge bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200" title="Applies to all selected teachers on Save">applies to all</button>
             )}
           </div>
         </div>
@@ -299,7 +299,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
       {/* Selected chips summary with type */}
       {selectedList.length > 0 && (
         <div className="card mb-4 p-3">
-          <div className="mb-2 flex items-center justify-between text-xs text-slate-300">
+          <div className="mb-2 flex items-center justify-between text-xs text-slate-600">
             <span>Selected teachers ({selectedList.length}) — click a type to change, click active again to clear</span>
             <span>Click × to remove before saving</span>
           </div>
@@ -309,10 +309,10 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
               const Icon = meta.Icon;
               return (
                 <span key={teacher.id} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${meta.className}`}>
-                  {teacher.empId && <span className="font-mono text-xs opacity-70">{teacher.empId}</span>}
+                  {teacher.empId && <span className="font-mono text-xs font-medium">{teacher.empId}</span>}
                   {teacher.name}
-                  <span className="font-semibold opacity-70">{type === 'Absent' ? 'Absent' : type === 'Early Leave' ? 'EL' : 'LC'}</span>
-                  <button type="button" onClick={() => setType(teacher.id, type)} className="rounded-full p-0.5 hover:bg-black/20" aria-label={`Clear ${teacher.name}`}>
+                  <span className="font-bold">{type === 'Absent' ? 'Absent' : type === 'Early Leave' ? 'EL' : 'LC'}</span>
+                  <button type="button" onClick={() => setType(teacher.id, type)} className="rounded-full p-0.5 hover:bg-black/10" aria-label={`Clear ${teacher.name}`}>
                     <X className="h-3 w-3" />
                   </button>
                 </span>
@@ -334,7 +334,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                     type="checkbox"
                     checked={allVisibleSelected}
                     onChange={toggleAllVisible}
-                    className="h-4 w-4 cursor-pointer rounded border-slate-600"
+                    className="h-4 w-4 cursor-pointer rounded border-slate-200"
                     aria-label="Toggle all visible teachers"
                   />
                 </th>
@@ -349,7 +349,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             <tbody>
               {visibleTeachers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-sm text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-sm text-slate-500">
                     {loading ? 'Loading teachers…' : 'No teachers match the current filters.'}
                   </td>
                 </tr>
@@ -359,7 +359,7 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                 return (
                   <tr
                     key={t.id}
-                    className={`cursor-pointer ${type ? 'bg-blue-600/10 hover:bg-blue-600/15' : ''}`}
+                    className={`cursor-pointer ${type ? 'bg-blue-50 hover:bg-blue-100/80' : ''}`}
                     onClick={() => { if (type) setType(t.id, type); }}
                   >
                     <td className="table-td text-center" onClick={(e) => e.stopPropagation()}>
@@ -367,28 +367,28 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
                         type="checkbox"
                         checked={Boolean(type)}
                         onChange={() => (type ? setType(t.id, type) : setType(t.id, 'Absent'))}
-                        className="h-4 w-4 cursor-pointer rounded border-slate-600"
+                        className="h-4 w-4 cursor-pointer rounded border-slate-200"
                         aria-label={`Mark ${t.name}`}
                       />
                     </td>
-                    <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-400">—</span>}</td>
+                    <td className="table-td font-mono text-xs font-semibold text-slate-700">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
                     <td className="table-td">
-                      <span className={`font-semibold ${type ? 'text-blue-200' : 'text-slate-100'}`}>{t.name}</span>
-                      {!t.active && <span className="ml-2 badge bg-slate-800 text-slate-400">Inactive</span>}
+                      <span className={`font-semibold ${type ? 'text-blue-800' : 'text-slate-800'}`}>{t.name}</span>
+                      {!t.active && <span className="ml-2 badge bg-slate-100 text-slate-500">Inactive</span>}
                     </td>
-                    <td className="table-td text-xs text-slate-300">{t.position || '—'}</td>
+                    <td className="table-td text-xs text-slate-600">{t.position || '—'}</td>
                     <td className="table-td">
                       <div className="flex max-w-[200px] flex-wrap gap-1">
                         {(t.subjects || []).slice(0, 3).map((s) => (
-                          <span key={s} className="badge bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-700">{s}</span>
+                          <span key={s} className="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">{s}</span>
                         ))}
-                        {(t.subjects || []).length > 3 && <span className="text-xs text-slate-300">+{t.subjects.length - 3}</span>}
+                        {(t.subjects || []).length > 3 && <span className="text-xs text-slate-600">+{t.subjects.length - 3}</span>}
                       </div>
                     </td>
                     <td className="table-td">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold tabular-nums text-slate-100">{daySlots.length}</span>
-                        <span className="truncate text-xs text-slate-300">
+                        <span className="text-sm font-bold tabular-nums text-slate-800">{daySlots.length}</span>
+                        <span className="truncate text-xs text-slate-600">
                           {daySlots.slice(0, 3).map((r) => `${r.className} ${r.startTime}`).join(' · ')}
                           {daySlots.length > 3 ? ` +${daySlots.length - 3}` : ''}
                         </span>
@@ -424,9 +424,9 @@ export default function Absences({ date, onDone, onPlanGenerated }) {
             </tbody>
           </table>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-300">
+        <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-600">
           <span>Showing {visibleTeachers.length} teachers · Pick a type per teacher (click active again to clear)</span>
-          <button type="button" className="font-semibold text-blue-400 hover:text-blue-300" onClick={saveAndGenerate} disabled={busy !== null || loading}>
+          <button type="button" className="font-semibold text-blue-600 hover:text-blue-700" onClick={saveAndGenerate} disabled={busy !== null || loading}>
             Save & generate proxies ↑
           </button>
         </div>

@@ -9,12 +9,12 @@ export function SortTh({ label, sortKey, sort, onSort, className = '', align }) 
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors hover:text-blue-300 ${active ? 'text-blue-300' : ''}`}
+        className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors hover:text-blue-700 ${active ? 'text-blue-700' : 'text-slate-600'}`}
       >
         {label}
         {active
           ? (dir === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)
-          : <ArrowUpDown className="h-3 w-3 opacity-40" />}
+          : <ArrowUpDown className="h-3 w-3 opacity-45" />}
       </button>
     </th>
   );
@@ -23,11 +23,11 @@ export function SortTh({ label, sortKey, sort, onSort, className = '', align }) 
 export function EmptyState({ title = 'No records found', description = 'Try adjusting your search or filters.', action = null, colSpan = null }) {
   const inner = (
     <div className="flex flex-col items-center justify-center py-12 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800 text-slate-400">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
         <Inbox className="h-5 w-5" />
       </div>
-      <p className="text-sm font-semibold text-slate-200">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-xs text-slate-300">{description}</p>}
+      <p className="text-sm font-semibold text-slate-800">{title}</p>
+      {description && <p className="mt-1 max-w-sm text-xs text-slate-500">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -42,14 +42,14 @@ export function LoadBar({ value, max, showLabel = true }) {
   const pct = Math.min(100, Math.round((value / limit) * 100));
   const over = value > limit;
   const near = value === limit;
-  const color = over ? 'bg-red-500' : near ? 'bg-amber-500' : 'bg-blue-500';
+  const color = over ? 'bg-red-500' : near ? 'bg-amber-500' : 'bg-blue-600';
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800">
+      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
         <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${Math.max(pct, value > 0 ? 8 : 0)}%` }} />
       </div>
       {showLabel && (
-        <span className={`text-xs font-semibold tabular-nums ${over ? 'text-red-300' : near ? 'text-amber-300' : 'text-slate-300'}`}>
+        <span className={`text-xs font-semibold tabular-nums ${over ? 'text-red-700' : near ? 'text-amber-800' : 'text-slate-600'}`}>
           {value}/{limit}
         </span>
       )}
@@ -59,22 +59,22 @@ export function LoadBar({ value, max, showLabel = true }) {
 
 export function StatCard({ icon: Icon, label, value, sub, tone = 'blue', onClick }) {
   const tones = {
-    blue: 'bg-blue-950 text-blue-200 ring-blue-600/50',
-    amber: 'bg-amber-950 text-amber-200 ring-amber-600/50',
-    emerald: 'bg-emerald-950 text-emerald-200 ring-emerald-600/50',
-    violet: 'bg-violet-950 text-violet-200 ring-violet-600/50',
-    rose: 'bg-rose-950 text-rose-200 ring-rose-600/50',
+    blue: 'bg-blue-50 text-blue-600 ring-blue-100',
+    amber: 'bg-amber-50 text-amber-600 ring-amber-100',
+    emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+    violet: 'bg-violet-50 text-violet-600 ring-violet-100',
+    rose: 'bg-rose-50 text-rose-600 ring-rose-100',
   };
   return (
     <div
       onClick={onClick}
-      className={`card p-4 sm:p-5 ${onClick ? 'cursor-pointer transition-colors hover:border-slate-400 hover:bg-[#34435b]' : ''}`}
+      className={`card p-4 transition-all sm:p-5 ${onClick ? 'cursor-pointer hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-card' : ''}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">{label}</p>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-white sm:text-3xl">{value}</p>
-          {sub && <p className="mt-1 text-xs text-slate-300">{sub}</p>}
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">{value}</p>
+          {sub && <p className="mt-1 truncate text-xs text-slate-500" title={sub}>{sub}</p>}
         </div>
         {Icon && (
           <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${tones[tone] || tones.blue}`}>

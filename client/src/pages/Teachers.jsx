@@ -187,7 +187,7 @@ export default function Teachers({ date }) {
       {error && (
         <div className="alert-error justify-between">
           <div className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</div>
-          <button type="button" className="text-red-300 hover:text-white" onClick={() => setError('')}><X className="h-4 w-4" /></button>
+          <button type="button" className="text-red-700 hover:text-slate-900" onClick={() => setError('')}><X className="h-4 w-4" /></button>
         </div>
       )}
       {notice && (
@@ -202,7 +202,7 @@ export default function Teachers({ date }) {
           <div>
             <h2 className="section-title">Teachers ({activeCount} active · {stats.length} total)</h2>
             <p className="muted mt-0.5 text-xs">
-              89 LELLC listed teachers (with Emp IDs) plus routine-only teachers. Proxy counts on <span className="font-semibold text-slate-200">{dayName}, {formatDateLabel(date)}</span> update from saved assignments only.
+              89 LELLC listed teachers (with Emp IDs) plus routine-only teachers. Proxy counts on <span className="font-semibold text-slate-700">{dayName}, {formatDateLabel(date)}</span> update from saved assignments only.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -216,9 +216,9 @@ export default function Teachers({ date }) {
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               className="input !pl-9"
               placeholder="Search name, Emp ID, subject…"
@@ -260,30 +260,30 @@ export default function Teachers({ date }) {
                 <EmptyState colSpan={7} title={loading ? 'Loading teachers…' : 'No teachers found'} description="Try clearing the search or switching filters." />
               ) : paged.map((t) => (
                 <tr key={t.id} className={!t.active ? 'opacity-60' : ''}>
-                  <td className="table-td font-mono text-xs font-semibold text-slate-200">{t.empId || <span className="font-sans text-slate-400">—</span>}</td>
+                  <td className="table-td font-mono text-xs font-semibold text-slate-700">{t.empId || <span className="font-sans text-slate-500">—</span>}</td>
                   <td className="table-td">
-                    <button type="button" onClick={() => openDetail(t)} className="text-left font-semibold text-slate-100 hover:text-blue-300">
+                    <button type="button" onClick={() => openDetail(t)} className="text-left font-semibold text-slate-800 hover:text-blue-700">
                       {t.name}
                     </button>
-                    {!t.empId && <div className="text-xs text-slate-300">From routine sheet</div>}
+                    {!t.empId && <div className="text-xs text-slate-600">From routine sheet</div>}
                   </td>
-                  <td className="table-td text-xs text-slate-300">{t.position || '—'}</td>
+                  <td className="table-td text-xs text-slate-600">{t.position || '—'}</td>
                   <td className="table-td">
                     <div className="flex max-w-[190px] flex-wrap gap-1" title={(t.subjects || []).join(', ')}>
                       {(t.subjects || []).slice(0, 2).map((s) => (
-                        <span key={s} className="badge bg-slate-800 text-slate-300 ring-1 ring-inset ring-slate-700">{s}</span>
+                        <span key={s} className="badge bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">{s}</span>
                       ))}
                       {(t.subjects || []).length > 2 && (
-                        <span className="badge bg-slate-700 text-slate-200">+{t.subjects.length - 2}</span>
+                        <span className="badge bg-slate-100 text-slate-700">+{t.subjects.length - 2}</span>
                       )}
-                      {!(t.subjects || []).length && <span className="text-xs text-slate-300">—</span>}
+                      {!(t.subjects || []).length && <span className="text-xs text-slate-600">—</span>}
                     </div>
                   </td>
                   <td className="table-td text-center">
-                    <span className={`text-base font-bold tabular-nums ${t.proxyToday > 0 ? 'text-blue-300' : 'text-slate-500'}`}>{t.proxyToday}</span>
+                    <span className={`text-base font-bold tabular-nums ${t.proxyToday > 0 ? 'text-blue-700' : 'text-slate-500'}`}>{t.proxyToday}</span>
                   </td>
                   <td className="table-td text-center">
-                    <span className={`font-bold tabular-nums ${t.proxyTotal > 0 ? 'text-slate-100' : 'text-slate-500'}`}>{t.proxyTotal}</span>
+                    <span className={`font-bold tabular-nums ${t.proxyTotal > 0 ? 'text-slate-800' : 'text-slate-500'}`}>{t.proxyTotal}</span>
                   </td>
                   <td className="table-td">
                     <div className="flex items-center justify-end gap-1">
@@ -295,9 +295,9 @@ export default function Teachers({ date }) {
                         title={t.active ? 'Deactivate teacher (excluded from proxy pool)' : 'Activate teacher'}
                         onClick={() => toggleActive(t)}
                       >
-                        {t.active ? <PowerOff className="h-3.5 w-3.5 text-amber-400" /> : <Power className="h-3.5 w-3.5 text-emerald-400" />}
+                        {t.active ? <PowerOff className="h-3.5 w-3.5 text-amber-600" /> : <Power className="h-3.5 w-3.5 text-emerald-600" />}
                       </button>
-                      <button type="button" className="icon-btn hover:!text-red-300" title="Delete teacher" onClick={() => removeTeacher(t)}><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button type="button" className="icon-btn hover:!text-red-700" title="Delete teacher" onClick={() => removeTeacher(t)}><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   </td>
                 </tr>
@@ -363,8 +363,8 @@ export default function Teachers({ date }) {
                 <input type="email" className="input" value={editModal.form.email} onChange={(e) => setEditModal({ ...editModal, form: { ...editModal.form, email: e.target.value } })} />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-300">
-              <input type="checkbox" checked={editModal.form.active} onChange={(e) => setEditModal({ ...editModal, form: { ...editModal.form, active: e.target.checked } })} className="h-4 w-4 rounded border-slate-600 bg-slate-800" />
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              <input type="checkbox" checked={editModal.form.active} onChange={(e) => setEditModal({ ...editModal, form: { ...editModal.form, active: e.target.checked } })} className="h-4 w-4 rounded border-slate-200 bg-slate-100" />
               Active (eligible to receive proxy classes)
             </label>
           </div>
@@ -383,37 +383,37 @@ export default function Teachers({ date }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               {detail.teacher.active
-                ? <span className="badge bg-emerald-950/50 text-emerald-300 ring-1 ring-inset ring-emerald-800/40">Active</span>
-                : <span className="badge bg-slate-800 text-slate-400">Inactive</span>}
+                ? <span className="badge bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200">Active</span>
+                : <span className="badge bg-slate-100 text-slate-500">Inactive</span>}
               {(detail.teacher.subjects || []).map((s) => (
-                <span key={s} className="badge bg-blue-950/50 text-blue-200 ring-1 ring-inset ring-blue-800/40">{s}</span>
+                <span key={s} className="badge bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200">{s}</span>
               ))}
               {(detail.teacher.phone || detail.teacher.email) && (
-                <span className="ml-auto text-xs text-slate-300">{[detail.teacher.phone, detail.teacher.email].filter(Boolean).join(' · ')}</span>
+                <span className="ml-auto text-xs text-slate-600">{[detail.teacher.phone, detail.teacher.email].filter(Boolean).join(' · ')}</span>
               )}
             </div>
 
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
-                <p className="text-xs uppercase text-slate-400">Proxy on date</p>
-                <p className="mt-1 text-xl font-bold text-slate-100">{detail.teacher.proxyTotal ?? '—'}</p>
+              <div className="rounded-xl border border-slate-200 bg-slate-100 p-3">
+                <p className="text-xs uppercase text-slate-500">Proxy on date</p>
+                <p className="mt-1 text-xl font-bold text-slate-800">{detail.teacher.proxyTotal ?? '—'}</p>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-800 p-3">
-                <p className="text-xs uppercase text-slate-400">Weekly slots</p>
-                <p className="mt-1 text-xl font-bold text-slate-100">{detail.routines.length}</p>
+              <div className="rounded-xl border border-slate-200 bg-slate-100 p-3">
+                <p className="text-xs uppercase text-slate-500">Weekly slots</p>
+                <p className="mt-1 text-xl font-bold text-slate-800">{detail.routines.length}</p>
               </div>
             </div>
 
             <div>
-              <h4 className="mb-2 text-sm font-semibold text-slate-200">Weekly routine ({detail.routines.length} slots)</h4>
+              <h4 className="mb-2 text-sm font-semibold text-slate-700">Weekly routine ({detail.routines.length} slots)</h4>
               {detail.loading ? (
-                <p className="text-xs text-slate-300">Loading routine…</p>
+                <p className="text-xs text-slate-600">Loading routine…</p>
               ) : detail.routines.length === 0 ? (
-                <p className="rounded-lg border border-slate-800 bg-slate-800 px-4 py-3 text-xs text-slate-300">
+                <p className="rounded-lg border border-slate-200 bg-slate-100 px-4 py-3 text-xs text-slate-600">
                   This teacher has no routine slots in the imported workbook.
                 </p>
               ) : (
-                <div className="max-h-72 overflow-auto rounded-lg border border-slate-800">
+                <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
                   <table className="data-table">
                     <thead className="sticky top-0 z-10">
                       <tr>
@@ -431,8 +431,8 @@ export default function Teachers({ date }) {
                           <td className="table-td">{r.day.slice(0, 3)}</td>
                           <td className="table-td text-xs">{r.periodLabel}</td>
                           <td className="table-td font-mono text-xs">{r.startTime}–{r.endTime}</td>
-                          <td className="table-td"><span className="badge bg-slate-800 text-slate-300">{r.version}</span></td>
-                          <td className="table-td font-semibold text-slate-100">{r.className}{r.section ? `-${r.section}` : ''}</td>
+                          <td className="table-td"><span className="badge bg-slate-100 text-slate-600">{r.version}</span></td>
+                          <td className="table-td font-semibold text-slate-800">{r.className}{r.section ? `-${r.section}` : ''}</td>
                           <td className="table-td text-xs">{r.subject}</td>
                         </tr>
                       ))}
@@ -443,13 +443,13 @@ export default function Teachers({ date }) {
             </div>
 
             <div>
-              <h4 className="mb-2 text-sm font-semibold text-slate-200">Proxy history ({detail.proxies.filter((p) => p.status !== 'CANCELLED').length} active, {detail.proxies.length} total)</h4>
+              <h4 className="mb-2 text-sm font-semibold text-slate-700">Proxy history ({detail.proxies.filter((p) => p.status !== 'CANCELLED').length} active, {detail.proxies.length} total)</h4>
               {detail.loading ? (
-                <p className="text-xs text-slate-300">Loading proxy history…</p>
+                <p className="text-xs text-slate-600">Loading proxy history…</p>
               ) : detail.proxies.length === 0 ? (
-                <p className="text-xs text-slate-300">No proxy classes covered yet.</p>
+                <p className="text-xs text-slate-600">No proxy classes covered yet.</p>
               ) : (
-                <div className="max-h-64 overflow-auto rounded-lg border border-slate-800">
+                <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
                   <table className="data-table">
                     <thead className="sticky top-0 z-10">
                       <tr>
@@ -464,7 +464,7 @@ export default function Teachers({ date }) {
                       {detail.proxies.slice(0, 25).map((p) => (
                         <tr key={p.id} className={p.status === 'CANCELLED' ? 'opacity-50' : ''}>
                           <td className="table-td text-xs">{formatDateLabel(p.date)}</td>
-                          <td className="table-td font-semibold text-slate-100">{p.className}</td>
+                          <td className="table-td font-semibold text-slate-800">{p.className}</td>
                           <td className="table-td font-mono text-xs">{p.startTime}–{p.endTime}</td>
                           <td className="table-td text-xs">{p.subject}</td>
                           <td className="table-td"><StatusBadge status={p.status} /></td>

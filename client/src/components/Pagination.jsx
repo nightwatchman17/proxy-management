@@ -13,15 +13,15 @@ export default function Pagination({ page, pageSize, total, onPageChange, onPage
   for (let p = from; p <= to; p++) windowPages.push(p);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-600/60 px-4 py-3 text-xs text-slate-200">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/50 px-4 py-3 text-xs text-slate-600">
       <div className="flex items-center gap-3">
         <span>
-          Showing <span className="font-semibold text-white">{start}–{end}</span> of{' '}
-          <span className="font-semibold text-white">{total}</span>
+          Showing <span className="font-semibold text-slate-900">{start}–{end}</span> of{' '}
+          <span className="font-semibold text-slate-900">{total}</span>
         </span>
         {onPageSizeChange && (
           <select
-            className="rounded-md border border-slate-500 bg-[#1e293b] px-2 py-1.5 text-xs text-slate-100"
+            className="rounded-md border border-slate-300 bg-[#fdfaf4] px-2 py-1.5 text-xs font-medium text-slate-700 shadow-sm focus:border-blue-600 focus:outline-none"
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             aria-label="Rows per page"
@@ -51,8 +51,11 @@ export default function Pagination({ page, pageSize, total, onPageChange, onPage
             key={p}
             type="button"
             onClick={() => onPageChange(p)}
+            aria-current={p === current ? 'page' : undefined}
             className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-              p === current ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              p === current
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'border border-transparent text-slate-700 hover:border-slate-300 hover:bg-[#efe6d8]'
             }`}
           >
             {p}

@@ -84,35 +84,35 @@ export default function DatePicker({ date, onChange, className = '' }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Choose working date"
-        className="group inline-flex items-center gap-2 rounded-lg border border-slate-500 bg-[#253244] px-2.5 py-1.5 text-left shadow-sm transition-colors hover:border-slate-400 hover:bg-[#2e3c51] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-3 sm:px-3"
+        className="group inline-flex items-center gap-2 rounded-xl border border-[#d6bf9e] bg-[#f8f0e3] px-2.5 py-1.5 text-left shadow-[0_2px_6px_rgba(0,0,0,0.18)] transition-all hover:border-[#c4a47b] hover:bg-[#f1e4d0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d8a868] sm:gap-3 sm:px-3"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-700 text-white">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-sm">
           <CalendarDays className="h-4 w-4" />
         </div>
         <div className="min-w-0">
-          <p className="hidden text-xs font-medium text-slate-300 sm:block">Working date</p>
+          <p className="hidden text-xs font-medium text-[#5c4530] sm:block">Working date</p>
           <div className="flex items-center gap-2">
-            <span className="whitespace-nowrap text-xs font-semibold text-white sm:text-sm">{formatDateLabel(selected)}</span>
-            <span className="hidden rounded bg-slate-700 px-1.5 py-0.5 text-xs font-medium text-slate-100 md:inline">{dayName?.slice(0, 3)}</span>
+            <span className="whitespace-nowrap text-xs font-semibold text-[#2b1c10] sm:text-sm">{formatDateLabel(selected)}</span>
+            <span className="hidden rounded bg-[#e8d8bf] px-1.5 py-0.5 text-xs font-semibold text-[#4a3320] md:inline">{dayName?.slice(0, 3)}</span>
           </div>
         </div>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-300 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 shrink-0 text-[#5c4530] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Choose date"
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-500 bg-[#243044] p-4 shadow-2xl shadow-black/60"
+          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-[#cbb79b] bg-[#fbf6ee] p-4 shadow-2xl shadow-[#1b1108]/25"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-700 pb-3">
+          <div className="flex items-center justify-between gap-3 border-b border-[#e2d6c3] pb-3">
             <div>
-              <p className="text-base font-semibold text-slate-100">Select date</p>
-              <p className="mt-0.5 text-sm text-slate-300">{dayName} · {formatDateLabel(selected)}</p>
+              <p className="text-base font-bold text-slate-900">Select date</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-600">{dayName} · {formatDateLabel(selected)}</p>
             </div>
             <button
               type="button"
-              className="rounded-md border border-slate-600 bg-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-slate-600"
+              className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
               onClick={() => apply(today)}
             >
               Today
@@ -123,7 +123,7 @@ export default function DatePicker({ date, onChange, className = '' }) {
             <button type="button" className="icon-btn !h-9 !w-9" onClick={() => setViewMonth((m) => addMonths(m, -1) || m)} aria-label="Previous month">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className="text-base font-semibold text-slate-100">{monthLabel(monthStart)}</div>
+            <div className="text-base font-semibold text-slate-900">{monthLabel(monthStart)}</div>
             <button type="button" className="icon-btn !h-9 !w-9" onClick={() => setViewMonth((m) => addMonths(m, 1) || m)} aria-label="Next month">
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -131,7 +131,7 @@ export default function DatePicker({ date, onChange, className = '' }) {
 
           <div className="mt-3 grid grid-cols-7 gap-1">
             {WEEKDAYS.map((wd) => (
-              <div key={wd} className="py-1 text-center text-xs font-semibold text-slate-400">
+              <div key={wd} className="py-1 text-center text-xs font-semibold text-slate-500">
                 {wd}
               </div>
             ))}
@@ -146,12 +146,12 @@ export default function DatePicker({ date, onChange, className = '' }) {
                   className={[
                     'flex h-10 items-center justify-center rounded-lg text-sm transition-colors',
                     isSelected
-                      ? 'bg-blue-600 font-semibold text-white'
+                      ? 'bg-blue-600 font-semibold text-white shadow-sm'
                       : isToday
-                        ? 'bg-slate-700 font-semibold text-blue-300 ring-1 ring-inset ring-blue-400/50 hover:bg-slate-600'
+                        ? 'bg-blue-50 font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 hover:bg-blue-100'
                         : cell.inMonth
-                          ? 'font-medium text-slate-100 hover:bg-slate-700'
-                          : 'text-slate-500 hover:bg-slate-800 hover:text-slate-300',
+                          ? 'font-medium text-slate-700 hover:bg-slate-100'
+                          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800',
                   ].join(' ')}
                   aria-pressed={isSelected}
                   aria-label={formatDateLabel(cell.iso)}
@@ -162,10 +162,10 @@ export default function DatePicker({ date, onChange, className = '' }) {
             })}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-700 pt-3">
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#e2d6c3] pt-3">
             <button type="button" className="btn-secondary !px-3 !py-2 text-xs" onClick={() => jumpDays(-1)}>Previous day</button>
             <button type="button" className="btn-secondary !px-3 !py-2 text-xs" onClick={() => jumpDays(1)}>Next day</button>
-            <div className="ml-auto text-xs font-medium text-slate-300">{selected === today ? 'Today' : formatDateLabel(today)}</div>
+            <div className="ml-auto text-xs font-medium text-slate-500">{selected === today ? 'Today' : formatDateLabel(today)}</div>
           </div>
         </div>
       )}

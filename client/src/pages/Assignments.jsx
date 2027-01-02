@@ -258,11 +258,11 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold text-slate-100">Proxy assignments</h2>
+              <h2 className="text-lg font-semibold text-slate-800">Proxy assignments</h2>
               <span className="pill !py-0.5 text-xs">{day} · {formatDateLabel(date)}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-300">
-              {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date · Suggestions stay unsaved until you click <span className="font-semibold text-slate-200">Save all</span>.
+            <p className="mt-1 text-xs text-slate-600">
+              {absences.length} teacher{absences.length === 1 ? '' : 's'} marked absent on this date · Suggestions stay unsaved until you click <span className="font-semibold text-slate-700">Save all</span>.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -286,13 +286,13 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         </div>
 
         {staged.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-800/30 bg-amber-950/20 px-5 py-2.5 text-xs text-amber-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">
             <span>
               <strong>{staged.length}</strong> unsaved suggestion{staged.length === 1 ? '' : 's'} for {formatDateLabel(date)} — proxy totals do <strong>not</strong> increase until you click <strong>Save all</strong>.
             </span>
             <span className="flex items-center gap-3">
               <span>Staged rows only affect this date’s draft.</span>
-              <button type="button" className="underline hover:text-white" onClick={saveAll} disabled={busyKey !== null}>Save now →</button>
+              <button type="button" className="underline hover:text-slate-900" onClick={saveAll} disabled={busyKey !== null}>Save now →</button>
             </span>
           </div>
         )}
@@ -302,7 +302,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="alert-error flex-col gap-2">
           <div className="flex w-full items-start justify-between gap-2">
             <div className="flex items-start gap-2 font-semibold"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error.title}</span></div>
-            <button type="button" onClick={() => setError(null)} className="text-red-300 hover:text-white" aria-label="Dismiss error"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setError(null)} className="text-red-700 hover:text-slate-900" aria-label="Dismiss error"><X className="h-4 w-4" /></button>
           </div>
           {error.lines?.length > 0 && (
             <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-6 text-xs">
@@ -310,7 +310,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
             </ul>
           )}
           {error.title?.includes('nothing was saved') && (
-            <p className="text-xs text-red-200/80">Tip: remove conflicting staged rows (×), re-pick a proxy, or cancel/reassign the conflicting saved row — then click Save all again.</p>
+            <p className="text-xs text-red-700">Tip: remove conflicting staged rows (×), re-pick a proxy, or cancel/reassign the conflicting saved row — then click Save all again.</p>
           )}
         </div>
       )}
@@ -323,16 +323,16 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       )}
 
       {lastSummary && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 border-blue-800/40 bg-blue-950/20 px-5 py-3 text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-blue-100">
-            <span className="font-semibold text-blue-300">Plan summary:</span>
+        <div className="card flex flex-wrap items-center justify-between gap-3 border-blue-200 bg-blue-50 px-5 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-blue-900">
+            <span className="font-semibold text-blue-700">Plan summary:</span>
             <span>{lastSummary.generatedCount} suggestions ({lastSummary.assignedCount} assigned, {lastSummary.unassignedCount} unassigned)</span>
             <span>{lastSummary.affectedClassCount} affected classes from {lastSummary.absentTeacherCount} absent teachers</span>
             {lastSummary.skippedDuplicateCount > 0 && (
-              <span className="text-slate-400">{lastSummary.skippedDuplicateCount} slot(s) skipped (already covered / one per class)</span>
+              <span className="text-slate-500">{lastSummary.skippedDuplicateCount} slot(s) skipped (already covered / one per class)</span>
             )}
           </div>
-          <button type="button" className="text-blue-300 hover:underline" onClick={() => onNavigate?.('absences')}>Change absences</button>
+          <button type="button" className="text-blue-700 hover:underline" onClick={() => onNavigate?.('absences')}>Change absences</button>
         </div>
       )}
 
@@ -340,17 +340,17 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       {absences.length > 0 && (
         <div className="card px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-300"><UserX className="h-3.5 w-3.5 text-rose-400" /> Absent ({absences.length}):</span>
+            <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600"><UserX className="h-3.5 w-3.5 text-rose-600" /> Absent ({absences.length}):</span>
             {absences.map((a) => {
               const t = teacherMap.get(a.teacherId);
               return (
                 <span key={a.id || a.teacherId} className="pill !py-0.5 text-xs" title={a.reason || ''}>
-                  {t?.empId && <span className="font-mono text-xs text-slate-300">{t.empId}</span>}
+                  {t?.empId && <span className="font-mono text-xs text-slate-600">{t.empId}</span>}
                   {t?.name || a.teacherId}
                 </span>
               );
             })}
-            <button type="button" onClick={() => onNavigate?.('absences')} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300">
+            <button type="button" onClick={() => onNavigate?.('absences')} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700">
               Edit absences <ArrowRight className="h-3 w-3" />
             </button>
           </div>
@@ -360,7 +360,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       {/* Filters */}
       <div className="card flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
           <input className="input !py-1.5 !pl-8 text-xs" placeholder="Filter by teacher, Emp ID, class, subject…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <select className="input w-auto !py-1.5 text-xs" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -370,8 +370,8 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
           <option value="UNASSIGNED">Unassigned</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
-        <label className="inline-flex items-center gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-600" />
+        <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+          <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-200" />
           Show cancelled saved rows
         </label>
       </div>
@@ -381,7 +381,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="card-header !py-3.5">
           <div>
             <h3 className="section-title">Unsaved suggestions ({staged.length})</h3>
-            <p className="text-xs text-slate-300">Review, re-pick proxies, or approve here — changes apply to the database only when saved.</p>
+            <p className="text-xs text-slate-600">Review, re-pick proxies, or approve here — changes apply to the database only when saved.</p>
           </div>
           {staged.length > 0 && (
             <button type="button" className="btn-primary !py-1.5 text-xs" onClick={saveAll} disabled={busyKey !== null}>
@@ -412,10 +412,10 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
               </thead>
               {stagedGroups.map((g) => (
                 <tbody key={g.key}>
-                  <tr className="bg-[#253244] hover:!bg-[#253244]">
-                    <td colSpan={6} className="border-y border-slate-700/60 px-3 py-1.5 text-xs font-semibold text-slate-200">
-                      Absent: {g.title} {g.empId && <span className="ml-1 font-mono font-normal text-slate-400">(Emp ID {g.empId})</span>}
-                      <span className="ml-2 font-normal text-slate-400">· {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}</span>
+                  <tr className="bg-slate-50 hover:!bg-slate-50">
+                    <td colSpan={6} className="border-y border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                      Absent: {g.title} {g.empId && <span className="ml-1 font-mono font-normal text-slate-500">(Emp ID {g.empId})</span>}
+                      <span className="ml-2 font-normal text-slate-500">· {g.rows.length} suggestion{g.rows.length === 1 ? '' : 's'}</span>
                     </td>
                   </tr>
                   {g.rows.map((row) => {
@@ -424,19 +424,19 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                     return (
                       <tr key={row.id}>
                         <td className="table-td">
-                          <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
-                          <div className="text-xs text-slate-300">{row.version} · {row.periodLabel}</div>
+                          <div className="font-semibold text-slate-800">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
+                          <div className="text-xs text-slate-600">{row.version} · {row.periodLabel}</div>
                         </td>
                         <td className="table-td text-xs">{row.subject}</td>
-                        <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
+                        <td className="table-td font-mono text-xs text-slate-700">{row.startTime}–{row.endTime}</td>
                         <td className="table-td">
                           {row.proxyTeacherId ? (
                             <>
-                              <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
-                              {proxyT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {proxyT.empId}</div>}
+                              <div className="font-semibold text-slate-800">{row.proxyTeacherName || proxyT?.name}</div>
+                              {proxyT?.empId && <div className="font-mono text-xs text-slate-600">Emp ID {proxyT.empId}</div>}
                             </>
                           ) : (
-                            <span className="text-xs font-medium text-amber-300">No proxy selected</span>
+                            <span className="text-xs font-medium text-amber-800">No proxy selected</span>
                           )}
                         </td>
                         <td className="table-td"><StatusBadge status={row.status} /></td>
@@ -447,7 +447,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                             </button>
                             <button
                               type="button"
-                              className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-500/40 !text-blue-300' : ''}`}
+                              className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-300 !text-blue-700' : ''}`}
                               title={row.proxyTeacherId ? (row.status === 'APPROVED' ? 'Unapprove (back to Assigned)' : 'Approve locally') : 'Cannot approve without a proxy teacher'}
                               disabled={!row.proxyTeacherId || busyKey !== null}
                               onClick={() => toggleStagedApprove(row)}
@@ -457,7 +457,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                             <button type="button" className="icon-btn" title="Choose proxy teacher" disabled={busyKey !== null} onClick={() => openProxyModal('staged', row)}>
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <button type="button" className="icon-btn hover:!text-red-300" title="Remove this row from suggestions" disabled={busyKey !== null} onClick={() => setStaged((prev) => prev.filter((r) => r.id !== row.id))}>
+                            <button type="button" className="icon-btn hover:!text-red-700" title="Remove this row from suggestions" disabled={busyKey !== null} onClick={() => setStaged((prev) => prev.filter((r) => r.id !== row.id))}>
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
@@ -477,7 +477,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
         <div className="card-header !py-3.5">
           <div>
             <h3 className="section-title">Saved assignments ({dash?.assignments ?? 0} active · {saved.length} total)</h3>
-            <p className="text-xs text-slate-300">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
+            <p className="text-xs text-slate-600">Every action below updates the same record in place — approving or regenerating never double-counts.</p>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -505,24 +505,24 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                 return (
                   <tr key={row.id} className={isCancelled ? 'opacity-55' : ''}>
                     <td className="table-td">
-                      <div className="font-medium text-slate-100">{row.absentTeacherName}</div>
-                      {absentT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {absentT.empId}</div>}
+                      <div className="font-medium text-slate-800">{row.absentTeacherName}</div>
+                      {absentT?.empId && <div className="font-mono text-xs text-slate-600">Emp ID {absentT.empId}</div>}
                     </td>
                     <td className="table-td">
-                      <div className="font-semibold text-slate-100">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
-                      <div className="text-xs text-slate-300">{row.subject}{row.version ? ` · ${row.version}` : ''}</div>
+                      <div className="font-semibold text-slate-800">{row.className}{row.section ? ` · ${row.section}` : ''}</div>
+                      <div className="text-xs text-slate-600">{row.subject}{row.version ? ` · ${row.version}` : ''}</div>
                     </td>
-                    <td className="table-td font-mono text-xs text-slate-200">{row.startTime}–{row.endTime}</td>
+                    <td className="table-td font-mono text-xs text-slate-700">{row.startTime}–{row.endTime}</td>
                     <td className="table-td">
                       {row.proxyTeacherId ? (
                         <>
-                          <div className="font-semibold text-slate-100">{row.proxyTeacherName || proxyT?.name}</div>
-                          {proxyT?.empId && <div className="font-mono text-xs text-slate-300">Emp ID {proxyT.empId}</div>}
+                          <div className="font-semibold text-slate-800">{row.proxyTeacherName || proxyT?.name}</div>
+                          {proxyT?.empId && <div className="font-mono text-xs text-slate-600">Emp ID {proxyT.empId}</div>}
                         </>
-                      ) : <span className="text-xs text-amber-300">Unassigned</span>}
+                      ) : <span className="text-xs text-amber-800">Unassigned</span>}
                     </td>
                     <td className="table-td"><StatusBadge status={row.status} /></td>
-                    <td className="table-td max-w-[160px] truncate text-xs text-slate-300" title={row.note || ''}>{row.note || '—'}</td>
+                    <td className="table-td max-w-[160px] truncate text-xs text-slate-600" title={row.note || ''}>{row.note || '—'}</td>
                     <td className="table-td">
                       {isCancelled ? (
                         <div className="flex justify-end">
@@ -534,7 +534,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
-                            className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-500/40 !bg-blue-950/40 !text-blue-300' : 'hover:!text-emerald-300'}`}
+                            className={`icon-btn ${row.status === 'APPROVED' ? '!border-blue-300 !bg-blue-50 !text-blue-700' : 'hover:!text-emerald-700'}`}
                             title={row.status === 'APPROVED' ? 'Approved (click to unapprove)' : 'Approve assignment'}
                             disabled={busyKey !== null || !row.proxyTeacherId}
                             onClick={() => approveSaved(row)}
@@ -547,7 +547,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                           <button type="button" className="icon-btn" title="Edit / choose proxy teacher (validated)" disabled={busyKey !== null} onClick={() => openProxyModal('saved', row)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
-                          <button type="button" className="icon-btn hover:!text-red-300" title="Cancel assignment (decrements proxy count)" disabled={busyKey !== null} onClick={() => cancelSaved(row)}>
+                          <button type="button" className="icon-btn hover:!text-red-700" title="Cancel assignment (decrements proxy count)" disabled={busyKey !== null} onClick={() => cancelSaved(row)}>
                             <Ban className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -564,18 +564,18 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
       {/* Live workload summary */}
       <div className="card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-slate-200">Teachers covering proxies on {formatDateLabel(date)}</h4>
-          <span className="text-xs text-slate-300">Saved rows only · Regular + proxy vs daily limit</span>
+          <h4 className="text-sm font-semibold text-slate-700">Teachers covering proxies on {formatDateLabel(date)}</h4>
+          <span className="text-xs text-slate-600">Saved rows only · Regular + proxy vs daily limit</span>
         </div>
         {workloadPills.length === 0 ? (
-          <p className="text-xs text-slate-300">No saved proxy assignments yet for this date.</p>
+          <p className="text-xs text-slate-600">No saved proxy assignments yet for this date.</p>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {workloadPills.map((w) => (
-              <div key={w.teacherId} className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-800 px-3 py-2">
+              <div key={w.teacherId} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-200">{w.name}</p>
-                  <p className="text-xs text-slate-300">
+                  <p className="truncate text-xs font-semibold text-slate-700">{w.name}</p>
+                  <p className="text-xs text-slate-600">
                     {w.empId ? `Emp ${w.empId} · ` : ''}+{w.proxy} prox{w.proxy === 1 ? 'y' : 'ies'} · {w.proxyTotal} all-time
                   </p>
                 </div>
@@ -618,7 +618,7 @@ export default function Assignments({ date, onNavigate, stagedByDate, setStagedB
                 })}
               </select>
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-600">
               {proxyModal.kind === 'saved'
                 ? 'Saved changes are checked immediately against absence, daily limit, regular routine, and other proxy time conflicts. Approving or changing teacher in place keeps row count unchanged.'
                 : 'Suggestion changes are kept locally and re-validated against all other rows when you click Save all.'}

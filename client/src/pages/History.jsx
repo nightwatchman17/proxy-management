@@ -91,9 +91,9 @@ export default function History({ date }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-800 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-200 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input className="input !pl-9" placeholder="Search teacher, Emp ID, class, note…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div className="flex items-center gap-2">
@@ -111,10 +111,10 @@ export default function History({ date }) {
             <option value="UNASSIGNED">Unassigned</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
-          <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-800 px-3 text-xs text-slate-300">
-            <span><strong className="text-slate-200">{filtered.length}</strong> rows</span>
-            <span><strong className="text-emerald-300">{activeCount}</strong> active</span>
-            <button type="button" className="font-semibold text-blue-400 hover:underline" onClick={() => { setFilterDate(''); setStatusFilter('ALL'); setSearch(''); }}>
+          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs text-slate-600">
+            <span><strong className="text-slate-700">{filtered.length}</strong> rows</span>
+            <span><strong className="text-emerald-800">{activeCount}</strong> active</span>
+            <button type="button" className="font-semibold text-blue-600 hover:underline" onClick={() => { setFilterDate(''); setStatusFilter('ALL'); setSearch(''); }}>
               Reset filters
             </button>
           </div>
@@ -144,30 +144,30 @@ export default function History({ date }) {
                 return (
                   <tr key={a.id} className={a.status === 'CANCELLED' ? 'opacity-60' : ''}>
                     <td className="table-td">
-                      <div className="text-xs font-semibold text-slate-200">{formatDateLabel(a.date)}</div>
-                      <div className="text-xs text-slate-300">{DAY_FROM_DATE(a.date)?.slice(0, 3)}</div>
+                      <div className="text-xs font-semibold text-slate-700">{formatDateLabel(a.date)}</div>
+                      <div className="text-xs text-slate-600">{DAY_FROM_DATE(a.date)?.slice(0, 3)}</div>
                     </td>
                     <td className="table-td">
-                      <div className="text-xs font-medium text-slate-200">{a.absentTeacherName}</div>
-                      {at?.empId && <div className="font-mono text-xs text-slate-300">{at.empId}</div>}
+                      <div className="text-xs font-medium text-slate-700">{a.absentTeacherName}</div>
+                      {at?.empId && <div className="font-mono text-xs text-slate-600">{at.empId}</div>}
                     </td>
                     <td className="table-td">
-                      <span className="font-semibold text-slate-100">{a.className}</span>
-                      {a.version && <span className="ml-1.5 text-xs text-slate-300">{a.version}</span>}
+                      <span className="font-semibold text-slate-800">{a.className}</span>
+                      {a.version && <span className="ml-1.5 text-xs text-slate-600">{a.version}</span>}
                     </td>
                     <td className="table-td text-xs">{a.subject}</td>
-                    <td className="table-td font-mono text-xs text-slate-300">{a.startTime}–{a.endTime}</td>
+                    <td className="table-td font-mono text-xs text-slate-600">{a.startTime}–{a.endTime}</td>
                     <td className="table-td">
                       {a.proxyTeacherId ? (
                         <>
-                          <div className="text-xs font-semibold text-slate-100">{a.proxyTeacherName || pt?.name}</div>
-                          {pt?.empId && <div className="font-mono text-xs text-slate-300">{pt.empId}</div>}
+                          <div className="text-xs font-semibold text-slate-800">{a.proxyTeacherName || pt?.name}</div>
+                          {pt?.empId && <div className="font-mono text-xs text-slate-600">{pt.empId}</div>}
                         </>
-                      ) : <span className="text-xs text-amber-300">—</span>}
+                      ) : <span className="text-xs text-amber-800">—</span>}
                     </td>
                     <td className="table-td"><StatusBadge status={a.status} /></td>
-                    <td className="table-td max-w-[180px] truncate text-xs text-slate-300" title={a.note || ''}>{a.note || '—'}</td>
-                    <td className="table-td whitespace-nowrap text-xs text-slate-300">{formatDateTime(a.updatedAt || a.generatedAt)}</td>
+                    <td className="table-td max-w-[180px] truncate text-xs text-slate-600" title={a.note || ''}>{a.note || '—'}</td>
+                    <td className="table-td whitespace-nowrap text-xs text-slate-600">{formatDateTime(a.updatedAt || a.generatedAt)}</td>
                   </tr>
                 );
               })}

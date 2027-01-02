@@ -36,30 +36,34 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#253244] px-4">
-      <div className="w-full max-w-sm">
-        <div className="rounded-xl border border-slate-500 bg-[#2e3c51] p-8 shadow-2xl">
-          <div className="mb-6 flex flex-col items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow">
-              <GraduationCap className="h-6 w-6" />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+      {/* Soft decorative gradient accents */}
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[42rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#b98a52]/30 via-[#e8d3b3]/45 to-[#8c6238]/25 blur-3xl" />
+
+      <div className="relative w-full max-w-md">
+        <div className="rounded-2xl border border-[#d3c0a4] bg-gradient-to-b from-[#fdf9f2] to-[#f7efe2] p-8 shadow-card">
+          <div className="mb-7 flex flex-col items-center gap-3">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#7b512b] to-[#4b2f18] text-[#fdf8f0] shadow-glow">
+              <GraduationCap className="h-7 w-7" />
             </div>
             <div className="text-center">
-              <h1 className="text-lg font-bold tracking-tight text-slate-100">Proxy Management</h1>
-              <p className="mt-1 text-xs text-slate-300">Sign in to continue</p>
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">Proxy Management</h1>
+              <p className="mt-1 text-sm text-slate-500">Sign in to manage your school cover plan</p>
             </div>
           </div>
 
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-900/50 bg-red-900/10 px-3 py-2.5 text-sm text-red-400">
+            <div className="alert-error mb-4">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              {error}
+              <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Username</label>
+              <label className="label" htmlFor="login-username">Username</label>
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -70,8 +74,9 @@ export default function Login() {
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Password</label>
+              <label className="label" htmlFor="login-password">Password</label>
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -84,10 +89,10 @@ export default function Login() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary w-full justify-center"
+              className="btn-primary w-full justify-center !py-3"
             >
               {submitting ? (
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
               ) : (
                 <LogIn className="h-4 w-4" />
               )}
@@ -95,7 +100,7 @@ export default function Login() {
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-600">
+        <p className="mt-5 text-center text-xs font-semibold text-slate-700">
           Smart Teacher Proxy Management System
         </p>
       </div>

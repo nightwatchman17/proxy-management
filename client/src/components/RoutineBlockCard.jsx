@@ -49,16 +49,16 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
   const showSubline = Boolean(block.empId) || !block.teacherActive;
 
   return (
-    <div className={`flex flex-col overflow-hidden rounded-lg border bg-[#1e293b] shadow-sm transition-colors ${teacherMatches ? 'border-blue-400 ring-1 ring-blue-400/40' : 'border-slate-500/80'}`}>
+    <div className={`flex flex-col overflow-hidden rounded-lg border bg-[#fbf6ee] shadow-sm transition-colors ${teacherMatches ? 'border-blue-500 ring-1 ring-blue-300' : 'border-slate-300'}`}>
       {/* Card actions bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-600/70 bg-[#263244] px-3 py-2">
-        <span className={`badge ${block.version === 'NDMSC' ? 'bg-blue-950/70 text-blue-300 ring-1 ring-inset ring-blue-800/50' : 'bg-violet-950/70 text-violet-300 ring-1 ring-inset ring-violet-800/50'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <span className={`badge ${block.version === 'NDMSC' ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200' : 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-200'}`}>
           {block.version}
         </span>
         <button
           type="button"
           onClick={() => onEdit(block)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-600"
+          className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
           title={`Edit ${block.teacherName}'s routine`}
         >
           <Pencil className="h-3.5 w-3.5" /> Edit routine
@@ -80,7 +80,7 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
                 rowSpan={rowSpanTotal}
                 scope="rowgroup"
                 title={`Subject: ${block.subject || '—'}`}
-                className="border border-slate-500 bg-[#334155] px-1 py-2 text-xs font-bold uppercase tracking-wider text-slate-100 align-middle"
+                className="border border-slate-300 bg-slate-100 px-1 py-2 text-xs font-bold uppercase tracking-wider text-slate-800 align-middle"
               >
                 <span className="inline-block max-h-[240px] overflow-hidden text-ellipsis [writing-mode:vertical-rl] rotate-180">
                   {block.subject || 'Routine'}
@@ -88,11 +88,11 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
               </th>
               <th
                 colSpan={dayColSpan}
-                className="border border-slate-500 bg-[#2e3c51] px-2 py-2 text-center align-middle"
+                className="border border-slate-300 bg-[#fbf6ee] px-2 py-2 text-center align-middle"
               >
-                <div className="text-sm font-bold leading-snug text-white">{block.teacherName}</div>
+                <div className="text-sm font-bold leading-snug text-slate-900">{block.teacherName}</div>
                 {showSubline && (
-                  <div className="mt-0.5 text-xs font-medium text-slate-300">
+                  <div className="mt-0.5 text-xs font-medium text-slate-600">
                     {block.empId ? `Emp ID ${block.empId}` : ''}
                     {!block.teacherActive ? `${block.empId ? ' · ' : ''}Inactive` : ''}
                   </div>
@@ -102,9 +102,9 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
 
             {/* * | Sun | Mon | Tue | Wed | Thu */}
             <tr>
-              <th className="border border-slate-500 bg-[#334155] px-1 py-1.5 text-xs font-bold text-slate-100">*</th>
+              <th className="border border-slate-300 bg-slate-100 px-1 py-1.5 text-xs font-bold text-slate-800">*</th>
               {days.map((d) => (
-                <th key={d} title={d} className="border border-slate-500 bg-[#334155] px-1 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-100">
+                <th key={d} title={d} className="border border-slate-300 bg-slate-100 px-1 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-800">
                   {DAY_SHORT[d] || d}
                 </th>
               ))}
@@ -119,10 +119,10 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
                   <th
                     scope="row"
                     title={rowBell ? `Period ${p}: ${rowBell[0]}–${rowBell[1]}` : `Period ${p}`}
-                    className="border border-slate-500 bg-[#273449] px-1 py-1 align-middle"
+                    className="border border-slate-300 bg-slate-50 px-1 py-1 align-middle"
                   >
-                    <span className="block text-xs font-bold leading-tight text-slate-100">{p}</span>
-                    {rowBellText && <span className="block whitespace-nowrap text-xs font-normal leading-tight text-slate-300">{rowBellText}</span>}
+                    <span className="block text-xs font-bold leading-tight text-slate-800">{p}</span>
+                    {rowBellText && <span className="block whitespace-nowrap text-xs font-normal leading-tight text-slate-600">{rowBellText}</span>}
                   </th>
                   {days.map((d) => {
                     const cellSlots = block.cellMap[d]?.[p] || [];
@@ -135,7 +135,7 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
                         key={d}
                         onClick={() => onCellClick?.(block, d, p)}
                         title={cellTip}
-                        className={`cursor-pointer border border-slate-500 px-1 py-1.5 align-middle transition-colors ${cellEmpty ? 'bg-transparent hover:bg-slate-700/40' : 'bg-[#223045] hover:bg-slate-700/50'}`}
+                        className={`cursor-pointer border border-slate-300 px-1 py-1.5 align-middle transition-colors ${cellEmpty ? 'bg-transparent hover:bg-slate-100' : 'bg-blue-50/50 hover:bg-slate-100'}`}
                       >
                         {cellEmpty ? (
                           <div className="min-h-[24px]" />
@@ -149,13 +149,13 @@ export default function RoutineBlockCard({ block, highlightQuery = '', onEdit, o
                               );
                               const customTime = s.startTime !== rowBell?.[0] || s.endTime !== rowBell?.[1];
                               return (
-                                <div key={s.id} className={`rounded px-0.5 py-0.5 leading-tight ${cellMatch ? 'bg-blue-600/40 text-white ring-1 ring-blue-400' : ''}`}>
-                                  <span className="block break-words text-xs font-bold text-white">{s.className}{s.section ? ` ${s.section}` : ''}</span>
+                                <div key={s.id} className={`rounded px-0.5 py-0.5 leading-tight ${cellMatch ? 'bg-blue-100 text-slate-900 ring-1 ring-blue-300' : ''}`}>
+                                  <span className="block break-words text-xs font-bold text-slate-900">{s.className}{s.section ? ` ${s.section}` : ''}</span>
                                   {s.subject && s.subject !== block.subject && (
-                                    <span className="block text-xs text-slate-300">{s.subject}</span>
+                                    <span className="block text-xs text-slate-600">{s.subject}</span>
                                   )}
                                   {customTime && (
-                                    <span className="block text-xs text-amber-200">{formatCompactRange(s.startTime, s.endTime)}</span>
+                                    <span className="block text-xs text-amber-800">{formatCompactRange(s.startTime, s.endTime)}</span>
                                   )}
                                 </div>
                               );
